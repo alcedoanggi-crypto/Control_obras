@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_macros.html" import foto, json_data %}
+{% block title %}Curva y Evidencias{% endblock %}
+{% block content %}
+<div class="hoja-titulo">
+  <span><i class="bi bi-graph-up-arrow"></i> CURVA DE AVANCE Y EVIDENCIAS</span>
+  <span class="gold">{{ p.numero }} · {{ p.obra or p.empresa.nombre }}</span>
+</div>
+
+<section id="curva" class="mb-4">
+  <div class="seccion-titulo"><i class="bi bi-check2-square"></i> CURVA DE AVANCE (Programado y Real se escriben a mano)</div>
+  <form method="post" action="{{ url_for('evidencias.guardar_curva') }}" class="row g-3" id="formCurva">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="col-lg-4">
+      <div class="card card-hoja">
+        <div class="card-body p-2">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <label class="small fw-bold text-nowrap">Semanas de la curva</label>
+            <input type="number" name="semanas_curva" min="1" max="104" value="{{ curva.labels|length }}" class="form-control form-control-sm" id="semanasCurva">
+            <span class="small text-muted text-nowrap">(obra: {{ p.semanas }})</span>
+          </div>
+          <div class="tabla-curva-scroll">
+          <table class="table table-sm table-bordered tabla-curva mb-0">
+            <thead><tr><th>Semana</th><th>Programado<br>(ingresar)</th><th>Real<br>(ingresar)</th></tr></thead>
+            <tbody id="filasCurva">
+            {% for s in curva.labels %}
+              <tr><td class="fw-bold">{{ s }}</td>
+                <td><div class="input-group input-group-sm"><input type="number" step="any" min="0" max="100" name="programado"
+                     value="{{ (curva.programado[loop.index0] * 100)|inp(2) if curva.programado[loop.index0] is not none }}" class="form-control celda-input text-end" data-serie="programado"><span class="input-group-text">%</span></div></td>
+                <td><div class="input-group input-group-sm"><input type="number" step="any" min="0" max="100" name="real"
+                     value="{{ (curva.real[loop.index0] * 100)|inp(2) if curva.real[loop.index0] is not none }}" class="form-control celda-input text-end" data-serie="real"><span class="input-group-text">%</span></div></td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+          </div>
+          <div class="d-grid mt-2"><button class="btn btn-navy btn-sm"><i class="bi bi-save"></i> Guardar curva</button></div>
+          <p class="small text-muted mt-2 mb-0">Celdas vacías = sin dato (la línea se corta). Al cambiar las semanas, guarda para aplicar.</p>
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-8">
+      <div class="card card-hoja h-100"><div class="card-body">
+        <div class="text-center fw-bold">Curva de avance (Programado vs Real)</div>
+        <div class="chart-box chart-lg"><canvas id="chartCurva"></canvas></div>
+      </div></div>
+    </div>
+  </form>
+</section>
+
+<section id="fotos" class="mb-4">
+  <div class="seccion-titulo"><i class="bi bi-camera"></i> FOTOS DE LA OBRA (4 espacios)</div>
+  <div class="fotos-grid">
+    {% for pos in [1, 2, 3, 4] %}
+    {% set f = p.foto(pos) %}
+    <div class="foto-celda">
+      <div class="foto-titulo">Foto {{ pos }}</div>
+      {{ foto(p, pos) }}
+      <div class="foto-acciones">
+        <form method="post" action="{{ url_for('evidencias.subir_foto', posicion=pos) }}" enctype="multipart/form-data" class="d-flex gap-2 flex-grow-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="file" name="foto" accept="image/jpeg,image/png,image/webp,image/gif" required class="form-control form-control-sm">
+          <button class="btn btn-sm btn-navy text-nowrap"><i class="bi bi-upload"></i> {{ 'Reemplazar' if f else 'Subir' }}</button>
+        </form>
+        {% if f %}
+        <form method="post" action="{{ url_for('evidencias.eliminar_foto', posicion=pos) }}" data-confirm="¿Eliminar la Foto {{ pos }}?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i></button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="small text-muted mt-2">JPG, PNG, WEBP o GIF · máximo 16 MB por foto.</p>
+</section>
+
+<section id="observaciones" class="mb-4">
+  <div class="seccion-titulo">OBSERVACIONES</div>
+  <form method="post" action="{{ url_for('evidencias.observaciones') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <textarea name="observaciones" rows="7" maxlength="5000" class="form-control observaciones-input"
+              placeholder="Notas técnicas de la obra…">{{ p.observaciones or '' }}</textarea>
+    <button class="btn btn-navy btn-sm mt-2"><i class="bi bi-save"></i> Guardar observaciones</button>
+  </form>
+</section>
+
+{{ json_data('datos-curva', curva) }}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/evidencias.js') }}"></script>{% endblock %}

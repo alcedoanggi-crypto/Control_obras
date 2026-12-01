@@ -1,0 +1,38 @@
+# Nombre fijo: los volúmenes se conservan aunque se renombre la carpeta.
+name: control-obras
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Descomenta para conectarte desde pgAdmin/DBeaver en tu PC:
+    # ports:
+    #   - "127.0.0.1:5438:5432"
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+    ports:
+      # BIND_IP=127.0.0.1 → solo esta PC. BIND_IP=0.0.0.0 → también otras PC de la red local.
+      - "${BIND_IP:-127.0.0.1}:${WEB_PORT:-8067}:8000"
+    volumes:
+      - uploads:/app/uploads   # logos y las 4 fotos de cada obra
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:

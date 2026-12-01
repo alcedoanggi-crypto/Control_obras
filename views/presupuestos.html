@@ -1,0 +1,256 @@
+{% extends "base.html" %}
+{% from "_macros.html" import logo %}
+{% block title %}Presupuestos{% endblock %}
+{% block content %}
+<div class="card card-hoja mb-3">
+  <div class="card-body">
+    <div class="row g-3 align-items-center">
+      <div class="col-md-3">{{ logo(p.empresa, 'logo-hoja') }}</div>
+      <div class="col-md-6 text-center">
+        <h2 class="titulo-presupuesto">PRESUPUESTO</h2>
+        <div class="d-flex justify-content-center flex-wrap gap-2 mt-3 no-print">
+          <button type="button" class="accion verde" data-bs-toggle="modal" data-bs-target="#modalImportar" title="Cargar las partidas desde un archivo de Excel">
+            <i class="bi bi-file-earmark-arrow-up-fill"></i><span>Importar Excel</span></button>
+          <button type="button" class="accion navy" data-bs-toggle="modal" data-bs-target="#modalExportar" title="Descargar el presupuesto en Excel">
+            <i class="bi bi-file-earmark-excel-fill"></i><span>Exportar Excel</span></button>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="caja-numero">
+          <div><span>N° PRESUPUESTO:</span> <strong>{{ p.numero }}</strong></div>
+          <div><span>FECHA:</span> <strong>{{ p.fecha_presupuesto|fecha }}</strong></div>
+          <div class="d-flex justify-content-end align-items-center gap-2 mt-1">
+            <label for="selMoneda"><span>MONEDA:</span></label>
+            <select id="selMoneda" class="form-select form-select-sm celda-input fw-bold w-auto"
+                    data-url="{{ url_for('presupuestos.cambiar_moneda') }}"
+                    {% if not current_user.es_admin %}disabled{% endif %} title="Moneda en que se muestran todos los montos">
+              {% for m, nombre in [('Bs.', 'Bs. · Bolívares'), ('$', '$ · Dólares'), ('€', '€ · Euros')] %}
+              <option value="{{ m }}" {{ 'selected' if m == p.moneda }}>{{ nombre }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="row g-3 mt-1 align-items-end">
+      <div class="col-md-8">
+        <dl class="datos-obra mb-0">
+          <dt>Obra:</dt><dd>{{ p.obra or '—' }}</dd>
+          <dt>Ubicación:</dt><dd>{{ p.ubicacion or '—' }}</dd>
+          <dt>CLIENTE:</dt><dd>{{ p.cliente or '—' }}</dd>
+        </dl>
+        <a href="{{ url_for('panel.inicio') }}" class="small">Editar estos datos en el Panel</a>
+      </div>
+      <div class="col-md-4">
+        <form class="caja-filas" method="post" action="{{ url_for('presupuestos.agregar_filas') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="caja-filas-titulo">AGREGAR FILAS A LAS COTIZACIONES</div>
+          <div class="d-flex gap-2 align-items-center p-2">
+            <label class="small fw-bold text-nowrap">Filas por cotización</label>
+            <input type="number" name="filas" min="1" max="100" value="{{ p.filas_por_cotizacion }}" class="form-control form-control-sm celda-input text-center">
+          </div>
+          <div class="d-flex gap-2 px-2 pb-2">
+            <select name="destino" class="form-select form-select-sm">
+              <option value="todas">Todas las cotizaciones</option>
+              {% for cot in p.cotizaciones %}<option value="{{ cot.id }}">{{ cot.titulo }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-sm btn-navy text-nowrap"><i class="bi bi-plus-lg"></i> AGREGAR FILAS</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% for cc in calc.cotizaciones %}
+{% set cot = p.cotizaciones[loop.index0] %}
+<section class="mb-4" id="cot-{{ cc.numero }}">
+  <div class="d-flex justify-content-between align-items-center mb-1">
+    <h3 class="cot-titulo">{{ cc.titulo }}</h3>
+    <span class="small text-muted">Los cálculos se actualizan al escribir; pulsa <b>Guardar</b> para registrarlos.</span>
+  </div>
+  {% set vacia = (cot.partidas|selectattr('descripcion')|list|length == 0) and cc.totales.total == 0 %}
+  <form method="post" action="{{ url_for('presupuestos.guardar', cid=cc.id) }}" class="form-cotizacion" data-cotizacion
+        {% if not vacia %}data-bloquear{% endif %}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="table-responsive tabla-wrap">
+      <table class="table table-bordered tabla-presupuesto mb-0">
+        <thead>
+          <tr class="grupo">
+            <th colspan="8">PRESUPUESTO</th>
+            <th colspan="4">VALUACIÓN</th>
+            <th colspan="3">COSTO EMPRESA</th>
+            <th class="no-print"></th>
+          </tr>
+          <tr>
+            <th>Part<br>No.</th>
+            <th class="col-desc">Descripción</th>
+            <th>Unidad</th>
+            <th>Cantidad</th>
+            <th>CANTIDAD<br>EJECUTADA</th>
+            <th>P.U. (<span class="mon-sim">{{ p.moneda }}</span>)</th>
+            <th class="col-costo">Total<br>Presupuestado (<span class="mon-sim">{{ p.moneda }}</span>) <i class="bi bi-pencil-square" title="Editable: escribe el total de la partida"></i></th>
+            <th>Peso %<br>ponderado</th>
+            <th class="col-avance">% Avance</th>
+            <th>Total<br>ejecutado (<span class="mon-sim">{{ p.moneda }}</span>)</th>
+            <th>% Avance por<br>partida</th>
+            <th>Pendiente<br>por ejecutar (<span class="mon-sim">{{ p.moneda }}</span>)</th>
+            <th class="col-costo">COSTO<br>EMPRESA (<span class="mon-sim">{{ p.moneda }}</span>) <i class="bi bi-pencil-square" title="Editable: vacío = 70 % automático"></i></th>
+            <th>Costo<br>ejecutado (<span class="mon-sim">{{ p.moneda }}</span>)</th>
+            <th>Costo por<br>ejecutado (<span class="mon-sim">{{ p.moneda }}</span>)</th>
+            <th class="no-print"></th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for f in cc.filas %}
+          <tr data-fila>
+            <td class="text-center fw-bold">{{ loop.index }}<input type="hidden" name="id" value="{{ f.id }}"></td>
+            <td class="col-desc"><textarea name="descripcion" rows="2" class="form-control form-control-sm celda-input">{{ f.descripcion }}</textarea></td>
+            <td><input name="unidad" value="{{ f.unidad }}" maxlength="20" class="form-control form-control-sm celda-input text-center"></td>
+            <td><input name="cantidad" type="number" step="any" min="0" value="{{ f.cantidad|inp(4) }}" class="form-control form-control-sm celda-input text-end" data-in="cantidad"></td>
+            <td><input name="cantidad_ejecutada" type="number" step="any" min="0" value="{{ f.cantidad_ejecutada|inp(4) }}" class="form-control form-control-sm celda-input text-end" data-in="cantidad_ejecutada" title="Cantidad ejecutada de la partida (=E en Excel)"></td>
+            <td><input type="number" step="any" min="0" value="{{ f.pu|inp(4) }}" class="form-control form-control-sm celda-input text-end" data-in="pu" title="=G/D · si lo escribes, se recalcula el Total = P.U. × Cantidad"></td>
+            <td class="col-costo">
+              <input name="total" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" value="{{ f.total|ve }}"
+                     class="form-control form-control-sm text-end input-costo" data-in="total"
+                     title="Editable: total de la partida. El P.U. se recalcula = Total / Cantidad.">
+              <div class="costo-modo" data-k="total">{{ f.total|money }}</div>
+            </td>
+            <td class="calc" data-k="peso">{{ f.peso|pct(2) }}</td>
+            <td class="calc col-avance" data-k="avance" title="Calculado automáticamente como Cantidad Ejecutada / Cantidad">{{ (f.avance * 100)|round(0)|int }}%</td>
+            <td class="calc" data-k="ejecutado">{{ f.ejecutado|money }}</td>
+            <td class="calc" data-k="avance_partida">{{ f.avance_partida|pct }}</td>
+            <td class="calc" data-k="pendiente">{{ f.pendiente|money }}</td>
+            <td class="col-costo">
+              <input name="costo" type="text" inputmode="decimal" autocomplete="off"
+                     value="{{ f.costo_empresa|ve if f.costo_manual else '' }}"
+                     placeholder="{{ f.costo_auto|num(2) }}"
+                     class="form-control form-control-sm text-end input-costo {{ 'manual' if f.costo_manual }}" data-in="costo"
+                     title="Vacío = automático (70 % del Total presupuestado). Escribe un monto para usar el costo real.">
+              <div class="costo-modo" data-modo>{{ 'manual' if f.costo_manual else 'auto 70 %' }}</div>
+            </td>
+            <td class="calc" data-k="costo_ejecutado">{{ f.costo_ejecutado|money }}</td>
+            <td class="calc" data-k="costo_por_ejecutar">{{ f.costo_por_ejecutar|money }}</td>
+            <td class="no-print text-center">
+              <button class="btn btn-sm btn-link text-danger p-0" title="Eliminar partida"
+                      formaction="{{ url_for('presupuestos.eliminar_partida', pid=f.id) }}" formnovalidate
+                      data-confirm="¿Eliminar la partida {{ loop.index }}? Los cambios sin guardar de esta cotización se perderán.">
+                <i class="bi bi-x-circle"></i></button>
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+        <tfoot>
+          <tr class="fila-total">
+            <td colspan="5"></td><th>TOTAL</th>
+            <th data-t="total">{{ cc.totales.total|money }}</th>
+            <th data-t="peso">{{ cc.totales.peso|pct(2) }}</th>
+            <th></th>
+            <th data-t="ejecutado">{{ cc.totales.ejecutado|money }}</th>
+            <th data-t="avance_partida">{{ cc.totales.avance_partida|pct }}</th>
+            <th data-t="pendiente">{{ cc.totales.pendiente|money }}</th>
+            <th data-t="costo_empresa">{{ cc.totales.costo_empresa|money }}</th>
+            <th data-t="costo_ejecutado">{{ cc.totales.costo_ejecutado|money }}</th>
+            <th data-t="costo_por_ejecutar">{{ cc.totales.costo_por_ejecutar|money }}</th>
+            <th class="no-print"></th>
+          </tr>
+          <tr class="fila-iva"><td colspan="5" class="border-0"></td><th>IVA 16%</th><th data-t="iva">{{ cc.iva|money }}</th><td colspan="9" class="border-0"></td></tr>
+          <tr class="fila-total"><td colspan="5" class="border-0"></td><th>TOTAL</th><th data-t="total_con_iva">{{ cc.total_con_iva|money }}</th><td colspan="9" class="border-0"></td></tr>
+        </tfoot>
+      </table>
+    </div>
+    <div class="d-flex gap-2 mt-2 align-items-center flex-wrap">
+      <button type="button" class="btn btn-editar btn-sm d-none" data-editar-cot>
+        <i class="bi bi-pencil-square"></i> Editar {{ cc.titulo|lower }}</button>
+      <button class="btn btn-navy btn-sm" data-modo-edicion><i class="bi bi-save"></i> Guardar {{ cc.titulo|lower }}</button>
+      <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-cancelar-cot>Cancelar</button>
+      <button class="btn btn-outline-secondary btn-sm" data-modo-edicion formaction="{{ url_for('presupuestos.agregar_filas') }}" formnovalidate
+              name="destino" value="{{ cc.id }}" data-confirm="Se agregarán {{ p.filas_por_cotizacion }} filas. Los cambios sin guardar se perderán. ¿Continuar?">
+        <i class="bi bi-plus-lg"></i> {{ p.filas_por_cotizacion }} filas más</button>
+      {% if request.args.get('guardada') == cc.numero|string %}
+      <span class="msg-guardado" data-msg-guardado role="status"><i class="bi bi-check-circle-fill"></i> {{ cc.titulo|capitalize }} guardada. Si necesitas cambiar algo, pulsa «Editar».</span>
+      {% endif %}
+      <span class="ms-auto small text-muted d-none" data-sin-guardar><i class="bi bi-exclamation-circle text-warning"></i> Cambios sin guardar</span>
+    </div>
+  </form>
+</section>
+{% else %}
+<div class="alert alert-info">Este presupuesto no tiene cotizaciones.</div>
+{% endfor %}
+
+<!-- Modal: importar Excel -->
+<div class="modal fade" id="modalImportar" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <form class="modal-content" method="post" action="{{ url_for('presupuestos.importar_excel') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header text-white bg-success">
+        <h5 class="modal-title"><i class="bi bi-file-earmark-arrow-up"></i> Importar presupuesto desde Excel</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-bold">1. Archivo de Excel (.xlsx)</label>
+          <input type="file" name="archivo" accept=".xlsx,.xlsm" required class="form-control">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">2. ¿Dónde se cargan las partidas?</label>
+          <select name="destino" class="form-select">
+            <option value="nueva">En la primera cotización vacía (o una NUEVA si no hay; una por cada hoja)</option>
+            {% for cot in p.cotizaciones %}<option value="{{ cot.id }}">Reemplazar las partidas de la {{ cot.titulo }}</option>{% endfor %}
+          </select>
+          <div class="form-text">Al reemplazar se conserva la cantidad ejecutada y % de avance de las partidas con la misma descripción.</div>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" name="datos_obra" value="1" id="datosObra" checked>
+          <label class="form-check-label" for="datosObra">Tomar también <b>Obra</b>, <b>Ubicación</b> y <b>Contratante</b> del archivo</label>
+        </div>
+        <div class="alert alert-light border small mb-0">
+          <b>Formato que se lee</b> (igual al de tu presupuesto en Excel):
+          <table class="table table-sm table-bordered bg-white mt-2 mb-2 text-center">
+            <tr class="table-light fw-bold"><td>Part No.</td><td>Descripción</td><td>Unidad</td><td>Cantidad</td><td>CANTIDAD EJECUTADA</td><td>P.U.</td><td>Total</td></tr>
+            <tr><td>1</td><td class="text-start">Limpieza mecánica…</td><td>m²</td><td>200</td><td>100</td><td>26,12535</td><td>5.225,07</td></tr>
+          </table>
+          Se lee hasta la fila de <b>TOTAL</b> / <b>IVA</b>. Si el Total está vacío se calcula como Cantidad × P.U.
+          <br><i class="bi bi-lightbulb text-warning"></i> Un archivo descargado con <b>Exportar Excel</b> sirve como plantilla.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-success"><i class="bi bi-upload"></i> Importar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: exportar Excel -->
+<div class="modal fade" id="modalExportar" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="get" action="{{ url_for('presupuestos.exportar_excel') }}">
+      <div class="modal-header bg-navy text-white">
+        <h5 class="modal-title"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-bold">¿Qué cotización?</label>
+          <select name="cot" class="form-select">
+            <option value="0">Todas (una hoja por cotización)</option>
+            {% for cot in p.cotizaciones %}<option value="{{ cot.numero }}">{{ cot.titulo }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label fw-bold">Moneda en los títulos</label>
+          <select name="moneda" class="form-select" id="selMonedaExportar">
+            {% for m, nombre in [('Bs.', 'Bs. · Bolívares'), ('$', '$ · Dólares'), ('€', '€ · Euros')] %}
+            <option value="{{ m }}" {{ 'selected' if m == p.moneda }}>{{ nombre }}</option>{% endfor %}
+          </select>
+        </div>
+        <p class="small text-muted mb-0">Sale con el formato de tu presupuesto y las fórmulas de Excel (=E/D, =M*I y =M-N).</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-navy" data-bs-dismiss="modal"><i class="bi bi-download"></i> Descargar</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/calculos.js') }}"></script>{% endblock %}

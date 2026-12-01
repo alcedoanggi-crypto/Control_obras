@@ -1,0 +1,21 @@
+{% macro logo(empresa, clase='logo-img') -%}
+  {% if empresa and empresa.logo %}
+    <img src="{{ url_for('empresas.archivo', carpeta='logos', nombre=empresa.logo) }}" alt="Logo {{ empresa.nombre }}" class="{{ clase }}">
+  {% else %}
+    <div class="logo-vacio {{ clase }}"><i class="bi bi-image"></i><span>Sin logo</span></div>
+  {% endif %}
+{%- endmacro %}
+
+{% macro foto(p, pos) -%}
+  {% set f = p.foto(pos) %}
+  {% if f %}
+    <a href="{{ url_for('empresas.archivo', carpeta='fotos', nombre=f.archivo) }}" target="_blank" rel="noopener">
+      <img src="{{ url_for('empresas.archivo', carpeta='fotos', nombre=f.archivo) }}" alt="Foto {{ pos }}" class="foto-img"></a>
+  {% else %}
+    <div class="foto-vacia"><i class="bi bi-camera"></i><span>Sin foto</span></div>
+  {% endif %}
+{%- endmacro %}
+
+{% macro json_data(id, data) -%}
+<script type="application/json" id="{{ id }}">{{ data | tojson }}</script>
+{%- endmacro %}

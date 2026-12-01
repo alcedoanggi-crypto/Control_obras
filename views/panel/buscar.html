@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Buscar presupuestos{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-search"></i> BUSCAR PRESUPUESTOS</span></div>
+<form class="card card-hoja mb-3" method="get">
+  <div class="card-body row g-2 align-items-end">
+    <div class="col-sm-3"><label class="form-label small">Desde (fecha presupuesto)</label>
+      <input type="date" name="desde" value="{{ desde|iso }}" class="form-control"></div>
+    <div class="col-sm-3"><label class="form-label small">Hasta</label>
+      <input type="date" name="hasta" value="{{ hasta|iso }}" class="form-control"></div>
+    <div class="col-sm-4"><label class="form-label small">Empresa</label>
+      <select name="empresa" class="form-select"><option value="">Todas</option>
+        {% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if e.id == empresa_id }}>{{ e.nombre }}</option>{% endfor %}</select></div>
+    <div class="col-sm-2 d-grid"><button class="btn btn-navy"><i class="bi bi-search"></i> Buscar</button></div>
+  </div>
+</form>
+
+<div class="card card-hoja">
+  <div class="card-header">RESULTADOS ({{ resultados|length }})</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light"><tr>
+        <th>N°</th><th>Fecha</th><th>Empresa</th><th>Obra</th><th class="text-end">Cot.</th>
+        <th class="text-end">Total presupuestado</th><th class="text-end">Ejecutado</th><th class="text-end">% Avance</th><th>Estado</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for p, calc in resultados %}
+        <tr class="{{ 'table-warning' if p_activo and p.id == p_activo.id }}">
+          <td class="fw-bold">{{ p.numero }}</td><td>{{ p.fecha_presupuesto|fecha }}</td>
+          <td>{{ p.empresa.nombre }}</td><td>{{ p.obra }}</td>
+          <td class="text-end">{{ calc.consolidado.cantidad }}</td>
+          <td class="text-end">{{ calc.consolidado.totales.total|money(p.moneda) }}</td>
+          <td class="text-end">{{ calc.consolidado.totales.ejecutado|money(p.moneda) }}</td>
+          <td class="text-end">{{ calc.consolidado.avance_real|pct }}</td>
+          <td><span class="badge text-bg-{{ calc.tiempo.nivel }}">{{ calc.tiempo.estado }}</span></td>
+          <td class="text-nowrap text-end">
+            <a class="btn btn-sm btn-navy" href="{{ url_for('panel.abrir', pid=p.id) }}">Abrir</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('panel.abrir', pid=p.id, ir='reporte.ver') }}">Reporte</a>
+            <form method="post" action="{{ url_for('panel.eliminar', pid=p.id) }}" class="d-inline"
+                  data-confirm="¿Eliminar el presupuesto {{ p.numero }} con todas sus cotizaciones, curva y fotos?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i></button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="10" class="text-center text-muted py-4">No hay presupuestos con esos filtros.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

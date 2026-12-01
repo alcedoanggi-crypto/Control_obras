@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Cambiar clave{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-key"></i> CAMBIAR MI CLAVE</span></div>
+{% if current_user.debe_cambiar_clave %}
+<div class="alert alert-warning">Estás usando una clave temporal. Crea tu clave personal para continuar.</div>
+{% endif %}
+<div class="card card-hoja mx-auto form-empresa">
+  <form method="post" class="card-body">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3"><label class="form-label">Clave actual</label>
+      <input type="password" name="actual" class="form-control" autocomplete="current-password" required></div>
+    <div class="mb-3"><label class="form-label">Clave nueva (mínimo 8 caracteres)</label>
+      <input type="password" name="nueva" minlength="8" class="form-control" autocomplete="new-password" required></div>
+    <div class="mb-3"><label class="form-label">Confirmar clave nueva</label>
+      <input type="password" name="confirmar" minlength="8" class="form-control" autocomplete="new-password" required></div>
+    <button class="btn btn-navy"><i class="bi bi-save"></i> Guardar clave</button>
+  </form>
+</div>
+{% endblock %}

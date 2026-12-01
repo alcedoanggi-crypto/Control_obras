@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% from "_macros.html" import logo, json_data %}
+{% block title %}Panel de Presupuesto{% endblock %}
+{% block content %}
+{% set c = calc.consolidado %}
+{% set t = calc.tiempo %}
+<div class="hoja-titulo">
+  <span><i class="bi bi-speedometer2"></i> PANEL_PRESUPUESTO</span>
+  <span class="gold">{{ p.numero }} · {{ p.empresa.nombre }}</span>
+</div>
+
+<div class="row g-3">
+  <!-- PANEL DE PRESUPUESTO -->
+  <div class="col-xl-6 col-lg-6">
+    <div class="card card-hoja h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>PANEL DE PRESUPUESTO</span>
+        {% if current_user.es_admin %}<button type="button" id="btnEditarObra" class="btn btn-sm btn-editar" title="Editar los datos de la obra">
+          <i class="bi bi-pencil-square"></i> Editar</button>{% endif %}
+      </div>
+      <form id="form-panel" method="post" action="{{ url_for('panel.guardar') }}" class="card-body p-0 bloqueado" data-bloqueable enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <table class="table table-sm tabla-campos mb-0">
+          <tr><th>FECHA PRESUPUESTO</th><td><input type="date" name="fecha_presupuesto" value="{{ p.fecha_presupuesto|iso }}" data-editable class="form-control form-control-sm celda-input"></td></tr>
+          <tr><th>FECHA INICIO</th><td><input type="date" name="fecha_inicio" value="{{ p.fecha_inicio|iso }}" data-editable class="form-control form-control-sm celda-input"></td></tr>
+          <tr><th>FECHA DE CORTE</th><td><input type="date" name="fecha_corte" value="{{ p.fecha_corte|iso }}" data-editable class="form-control form-control-sm celda-input"></td></tr>
+          <tr><th>DURACIÓN (DÍAS)</th><td><input type="number" min="1" max="3650" name="duracion_dias" value="{{ p.duracion_dias }}" data-editable class="form-control form-control-sm celda-input"></td></tr>
+          <tr><th>MONEDA <i class="bi bi-caret-down-fill"></i></th><td>
+            <select name="moneda" data-editable class="form-select form-select-sm celda-input fw-bold" title="Moneda en que se expresa todo el presupuesto">
+              {% for m, nombre in [('Bs.', 'Bs. · Bolívares'), ('$', '$ · Dólares'), ('€', '€ · Euros')] %}
+              <option value="{{ m }}" {{ 'selected' if p.moneda == m }}>{{ nombre }}</option>
+              {% endfor %}
+            </select></td></tr>
+          <tr><th>N° PRESUPUESTO</th><td><input name="numero" value="{{ p.numero }}" maxlength="30" required data-editable class="form-control form-control-sm celda-input fw-bold"></td></tr>
+          <tr><th>OBRA</th><td><input name="obra" value="{{ p.obra }}" maxlength="200" data-editable class="form-control form-control-sm celda-input"></td></tr>
+          <tr><th>OBRA / EMPRESA <i class="bi bi-caret-down-fill"></i></th><td>
+            <select id="selEmpresaPanel" class="form-select form-select-sm celda-input fw-bold" title="Elige la empresa para ver sus datos">
+              {% for e in empresas %}
+              <option value="{{ e.id }}" data-url="{{ url_for('panel.abrir_empresa', eid=e.id) }}"
+                      data-tiene="{{ e.presupuestos|length }}" {{ 'selected' if e.id == p.empresa_id }}>{{ e.nombre }}</option>
+              {% endfor %}
+            </select></td></tr>
+          {% if p.empresa.presupuestos|length > 1 %}
+          <tr><th>PRESUPUESTO DE LA EMPRESA <i class="bi bi-caret-down-fill"></i></th><td>
+            <select class="form-select form-select-sm celda-input" data-navegar title="Otros presupuestos de esta empresa">
+              {% for pr in p.empresa.presupuestos %}
+              <option value="{{ url_for('panel.abrir', pid=pr.id) }}" {{ 'selected' if pr.id == p.id }}>{{ pr.numero }} · {{ pr.obra or 'Sin nombre de obra' }}</option>
+              {% endfor %}
+            </select></td></tr>
+          {% endif %}
+          <tr><th>LOGO</th><td class="text-center py-2">
+            <div data-logo-actual>{{ logo(p.empresa, 'logo-panel') }}</div>
+            <img alt="Vista previa del logo nuevo" class="logo-panel d-none" data-logo-preview>
+            {% if current_user.es_admin %}
+            <div class="solo-edicion d-none mt-2 text-start">
+              <label class="small fw-bold" for="inpLogo"><i class="bi bi-image"></i> Cambiar logo de «{{ p.empresa.nombre }}»</label>
+              <input type="file" name="logo" id="inpLogo" accept="image/png,image/jpeg,image/webp,image/gif" class="form-control form-control-sm">
+              <div class="form-text">JPG, PNG, WEBP o GIF. Se aplica a todos los presupuestos de esta empresa.</div>
+            </div>
+            {% endif %}
+          </td></tr>
+          <tr><th>UBICACIÓN</th><td><input name="ubicacion" value="{{ p.ubicacion }}" maxlength="250" data-editable class="form-control form-control-sm celda-input"></td></tr>
+          <tr><th>CLIENTE</th><td><input name="cliente" value="{{ p.cliente }}" maxlength="150" data-editable class="form-control form-control-sm celda-input"></td></tr>
+          <tr><th>COTIZACIONES</th><td class="fw-bold">{{ c.cantidad }} cotización(es)</td></tr>
+        </table>
+        <div class="barra-edicion d-none" id="barraEdicion">
+          <span class="small"><i class="bi bi-pencil"></i> Editando el registro de la obra</span>
+          <span class="d-flex gap-2">
+            <button type="button" id="btnCancelarObra" class="btn btn-sm btn-outline-secondary">Cancelar</button>
+            <button class="btn btn-sm btn-accion navy py-1 px-3"><i class="bi bi-floppy"></i> Guardar cambios</button>
+          </span>
+        </div>
+      </form>
+      <div class="card-footer small text-muted fst-italic">
+        Elija la obra en C8. Escriba las partidas en PRESUPUESTOS; use NUEVA COTIZACIÓN para agregar más.
+      </div>
+    </div>
+  </div>
+
+  <!-- RESUMEN DEL PRESUPUESTO -->
+  <div class="col-xl-6 col-lg-6">
+    <div class="card card-hoja h-100">
+      <div class="card-header">RESUMEN DEL PRESUPUESTO</div>
+      <div class="card-body">
+        <div class="row g-2 resumen">
+          <div class="col-6"><div class="kpi"><small>TOTAL PRESUPUESTADO</small><strong>{{ c.totales.total|money }}</strong></div></div>
+          <div class="col-6"><div class="kpi"><small>EJECUTADO (VALUACIÓN)</small><strong>{{ c.totales.ejecutado|money }}</strong></div></div>
+          <div class="col-6"><div class="kpi"><small>PENDIENTE POR EJECUTAR</small><strong>{{ c.totales.pendiente|money }}</strong></div></div>
+          <div class="col-6"><div class="kpi"><small>COSTO EMPRESA</small><strong>{{ c.totales.costo_empresa|money }}</strong></div></div>
+          <div class="col-12">
+            <div class="kpi d-flex align-items-center gap-3">
+              <div class="anillo" data-pct="{{ (c.pct_gastado * 100)|round(1) }}"><span></span></div>
+              <div><small>GASTADO (% DEL COSTO EMPRESA)</small><strong class="fs-2">{{ c.pct_gastado|pct }}</strong></div>
+            </div>
+          </div>
+          <div class="col-6"><div class="kpi"><small>GASTADO</small><strong>{{ c.gastado|money }}</strong></div></div>
+          <div class="col-6"><div class="kpi"><small>RESTA POR GASTAR</small><strong>{{ c.resta_por_gastar|money }}</strong></div></div>
+          <div class="col-6"><div class="kpi kpi-sm"><small>IVA 16 %</small><strong>{{ c.iva|money }}</strong></div></div>
+          <div class="col-6"><div class="kpi kpi-sm"><small>TOTAL CON IVA</small><strong>{{ c.total_con_iva|money }}</strong></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- EJECUTADO vs PENDIENTE -->
+  <div class="col-xl-5 col-lg-6">
+    <div class="card card-hoja h-100">
+      <div class="card-header"><i class="bi bi-pie-chart"></i> EJECUTADO vs PENDIENTE (todas las cotizaciones)</div>
+      <div class="card-body"><div class="chart-box"><canvas id="chartDona"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- BUSCAR REPORTE + ESTADO -->
+  <div class="col-xl-2 col-lg-6">
+    <div class="card card-hoja mb-3">
+      <div class="card-header"><i class="bi bi-file-earmark-text"></i> BUSCAR REPORTE POR EMPRESA</div>
+      <form class="card-body d-grid gap-2" method="get" action="{{ url_for('reporte.ver') }}">
+        <label class="small fw-bold">Seleccione la empresa <i class="bi bi-caret-down-fill"></i></label>
+        <select name="empresa" class="form-select form-select-sm celda-input fw-bold text-center">
+          {% for e in empresas_con_pres %}<option value="{{ e.id }}" {{ 'selected' if e.id == p.empresa_id }}>{{ e.nombre }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-accion dorado"><i class="bi bi-bar-chart"></i> VER REPORTE</button>
+      </form>
+    </div>
+    <div class="card card-hoja">
+      <div class="card-header"><i class="bi bi-flag"></i> ESTADO DE LA OBRA</div>
+      <div class="card-body p-0 estado">
+        <div class="estado-fila"><small>Estado</small><span class="badge-estado bg-{{ t.nivel }}-subtle text-{{ t.nivel }}-emphasis">{{ t.estado }}</span></div>
+        <div class="estado-fila"><small>Días restantes</small><strong>{{ t.dias_restantes }}</strong></div>
+        <div class="estado-fila"><small>% Tiempo consumido</small><strong>{{ t.pct_tiempo|pct }}</strong></div>
+        <div class="estado-fila"><small>% Avance real</small><strong>{{ t.avance_real|pct }}</strong></div>
+        <div class="estado-fila"><small>Cotizaciones con datos</small><strong>{{ c.con_datos }} de {{ c.cantidad }}</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRESUPUESTADO vs AVANCE vs GASTADO -->
+  <div class="col-xl-5">
+    <div class="card card-hoja h-100">
+      <div class="card-header"><i class="bi bi-bar-chart"></i> PRESUPUESTADO vs AVANCE vs GASTADO</div>
+      <div class="card-body"><div class="chart-box"><canvas id="chartBarras"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="pie-doc d-flex justify-content-between small fst-italic text-muted mt-3">
+  <span>Documento interno · Control de Obras y Presupuestos</span>
+  <span>Presupuesto {{ p.numero }} · {{ p.empresa.nombre }}</span>
+</div>
+
+<!-- Crear presupuesto para una empresa que aún no tiene (lo usa panel.js) -->
+<form id="formNuevoParaEmpresa" method="post" action="{{ url_for('panel.nuevo') }}" class="d-none">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="empresa_id" value="">
+</form>
+{{ json_data('datos-panel', graficos) }}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/panel.js') }}"></script>{% endblock %}

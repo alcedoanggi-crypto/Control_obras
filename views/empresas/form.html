@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import logo %}
+{% block title %}{{ 'Nueva empresa' if es_nueva else e.nombre }}{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-building-add"></i> {{ 'NUEVA EMPRESA / LOGO' if es_nueva else 'EDITAR EMPRESA' }}</span></div>
+<div class="card card-hoja mx-auto form-empresa">
+  <form method="post" enctype="multipart/form-data" class="card-body">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3"><label class="form-label">Nombre de la empresa *</label>
+      <input name="nombre" value="{{ e.nombre or '' }}" maxlength="150" required class="form-control"></div>
+    <div class="row g-2 mb-3">
+      <div class="col-sm-5"><label class="form-label">RIF</label><input name="rif" value="{{ e.rif or '' }}" maxlength="30" class="form-control"></div>
+      <div class="col-sm-7"><label class="form-label">Contacto</label><input name="contacto" value="{{ e.contacto or '' }}" maxlength="150" class="form-control"></div>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Logo (JPG, PNG, WEBP o GIF)</label>
+      {% if e.logo %}<div class="mb-2 text-center border rounded p-2">{{ logo(e, 'logo-card') }}</div>{% endif %}
+      <input type="file" name="logo" accept="image/jpeg,image/png,image/webp,image/gif" class="form-control">
+      {% if e.logo %}<div class="form-text">Si eliges otro archivo, reemplaza al actual.</div>{% endif %}
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-navy"><i class="bi bi-save"></i> Guardar</button>
+      <a href="{{ url_for('empresas.lista') }}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+  </form>
+  {% if e.logo and not es_nueva %}
+  <form method="post" action="{{ url_for('empresas.quitar_logo', eid=e.id) }}" class="card-footer" data-confirm="¿Quitar el logo?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg"></i> Quitar logo</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

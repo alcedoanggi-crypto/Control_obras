@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "_macros.html" import logo, foto, json_data %}
+{% block title %}Reporte de Obra{% endblock %}
+{% block content %}
+{% set t = rep.tiempo %}
+{% set k = rep.fila_14 %}
+<div class="reporte">
+  <div class="rep-header">
+    <div class="rep-logo">{{ logo(p.empresa, 'logo-reporte') }}</div>
+    <div class="rep-titulo">
+      <h2>REPORTE DE OBRA · RESULTADOS POR COTIZACIÓN</h2>
+      <div class="rep-sub">Empresa: {{ p.empresa.nombre }} · Obra: {{ p.obra or '—' }} · Presupuesto: {{ p.numero }}</div>
+    </div>
+    <button class="btn btn-sm btn-outline-light no-print" data-imprimir><i class="bi bi-printer"></i> Imprimir / PDF</button>
+  </div>
+
+  <form class="rep-filtros no-print" method="get" action="{{ url_for('reporte.ver') }}">
+    <label><i class="bi bi-search"></i> EMPRESA <i class="bi bi-caret-down-fill"></i></label>
+    <select name="empresa" class="form-select form-select-sm celda-input fw-bold text-center" data-autosubmit>
+      {% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if e.id == p.empresa_id }}>{{ e.nombre }}</option>{% endfor %}
+    </select>
+    {% if presupuestos_empresa|length > 1 %}
+    <select class="form-select form-select-sm" data-navegar>
+      {% for pr in presupuestos_empresa %}
+      <option value="{{ url_for('panel.abrir', pid=pr.id, ir='reporte.ver') }}" {{ 'selected' if pr.id == p.id }}>{{ pr.numero }} · {{ pr.obra }}</option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <span class="ms-auto small"><i class="bi bi-geo-alt"></i> {{ p.ubicacion or '—' }} · <i class="bi bi-person"></i> Cliente: {{ p.cliente or '—' }} · <i class="bi bi-calendar-event"></i> Corte: {{ p.fecha_corte|fecha }}</span>
+  </form>
+
+  <div class="row g-3 mt-1">
+    <div class="col-lg-4">
+      <table class="table table-sm tabla-rep mb-0">
+        <thead><tr><th colspan="2">DATOS DEL PROYECTO</th></tr></thead>
+        <tr><td>Fecha de corte</td><td>{{ p.fecha_corte|fecha }}</td></tr>
+        <tr><td>Fecha de inicio</td><td>{{ p.fecha_inicio|fecha }}</td></tr>
+        <tr><td>Duración (días)</td><td>{{ p.duracion_dias }}</td></tr>
+        <tr><td>Semanas</td><td>{{ t.semanas }}</td></tr>
+        <tr><td>Cotización a mostrar</td><td class="p-0">
+          <select class="form-select form-select-sm celda-input fw-bold border-0" id="selCotizacion"
+                  data-api="{{ url_for('reporte.api', pid=p.id) }}" {% if current_user.es_admin %}data-guardar="{{ url_for('reporte.recordar_cotizacion') }}"{% endif %}>
+            {% for c in rep.cotizaciones %}<option value="{{ c.numero }}" {{ 'selected' if c.numero == rep.cotizacion }}>{{ c.numero }}</option>{% endfor %}
+            <option value="0" {{ 'selected' if rep.cotizacion == 0 }}>Todas</option>
+          </select></td></tr>
+      </table>
+    </div>
+    <div class="col-lg-4">
+      <table class="table table-sm tabla-rep mb-0">
+        <thead><tr><th colspan="2">CONTROL DE TIEMPO</th></tr></thead>
+        <tr><td>Días transcurridos</td><td data-r="dias_transcurridos">{{ t.dias_transcurridos }}</td></tr>
+        <tr><td>Días restantes</td><td data-r="dias_restantes">{{ t.dias_restantes }}</td></tr>
+        <tr><td>% Tiempo consumido</td><td data-r="pct_tiempo">{{ t.pct_tiempo|pct }}</td></tr>
+        <tr><td>% Avance real</td><td data-r="avance_real">{{ t.avance_real|pct }}</td></tr>
+        <tr><td>Estado</td><td><span data-r="estado" class="badge-estado bg-{{ t.nivel }}-subtle text-{{ t.nivel }}-emphasis">{{ t.estado }}</span></td></tr>
+      </table>
+    </div>
+    <div class="col-lg-4">
+      <div class="card card-hoja h-100">
+        <div class="card-body">
+          <div class="fw-bold text-navy small"><i class="bi bi-clock-history"></i> ¿Vamos a tiempo? Tiempo vs Avance</div>
+          <div class="chart-box chart-sm"><canvas id="chartTiempo"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="rep-bloque">
+  <div class="seccion-titulo mt-3">RESULTADOS · <span id="tituloCot">{{ rep.titulo }}</span></div>
+  <div class="kpis-rep">
+    <div title="REPORTE!B14"><small>TOTAL PRESUPUESTADO</small><strong data-k14="B14" data-fmt="money">{{ k.B14|money }}</strong></div>
+    <div title="REPORTE!D14"><small>% AVANCE</small><strong data-k14="D14" data-fmt="pct">{{ k.D14|pct }}</strong></div>
+    <div title="REPORTE!F14"><small>TOTAL EJECUTADO</small><strong data-k14="F14" data-fmt="money">{{ k.F14|money }}</strong></div>
+    <div title="REPORTE!G14"><small>PENDIENTE POR EJECUTAR</small><strong data-k14="G14" data-fmt="money">{{ k.G14|money }}</strong></div>
+    <div title="REPORTE!I14"><small>COSTO EMPRESA</small><strong data-k14="I14" data-fmt="money">{{ k.I14|money }}</strong></div>
+    <div title="REPORTE!K14"><small>COSTO EJECUTADO</small><strong data-k14="K14" data-fmt="money">{{ k.K14|money }}</strong></div>
+    <div title="REPORTE!L14"><small>COSTO POR EJECUTAR</small><strong data-k14="L14" data-fmt="money">{{ k.L14|money }}</strong></div>
+  </div>
+
+  </section>
+
+  <section class="rep-bloque">
+  <div class="seccion-titulo mt-3">GRÁFICOS POR COTIZACIÓN</div>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <div class="card card-hoja h-100"><div class="card-body">
+        <div class="text-center fw-bold">Avance: ejecutado vs pendiente</div>
+        <div class="chart-box"><canvas id="chartG1"></canvas></div>
+      </div></div>
+    </div>
+    <div class="col-md-6">
+      <div class="card card-hoja h-100"><div class="card-body">
+        <div class="text-center fw-bold">Costo empresa vs costo ejecutado</div>
+        <div class="chart-box"><canvas id="chartG2"></canvas></div>
+      </div></div>
+    </div>
+  </div>
+
+  </section>
+
+  <section class="rep-bloque">
+  <div class="seccion-titulo mt-3"><i class="bi bi-check2-square"></i> CURVA DE AVANCE (Programado y Real se escriben a mano)
+    {% if current_user.es_admin %}<a href="{{ url_for('evidencias.ver', _anchor='curva') }}" class="btn btn-sm btn-gold ms-2 no-print"><i class="bi bi-pencil"></i> Editar</a>{% endif %}</div>
+  <div class="row g-3">
+    <div class="col-lg-3">
+      <table class="table table-sm table-bordered tabla-curva mb-0">
+        <thead><tr><th>Semana</th><th>Programado</th><th>Real</th></tr></thead>
+        <tbody>
+        {% for s in curva.labels %}
+          <tr><td>{{ s }}</td>
+            <td>{{ curva.programado[loop.index0]|pct if curva.programado[loop.index0] is not none else '' }}</td>
+            <td>{{ curva.real[loop.index0]|pct if curva.real[loop.index0] is not none else '' }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="col-lg-9">
+      <div class="card card-hoja h-100"><div class="card-body">
+        <div class="text-center fw-bold">Curva de avance (Programado vs Real)</div>
+        <div class="chart-box chart-lg"><canvas id="chartCurva"></canvas></div>
+      </div></div>
+    </div>
+  </div>
+
+  </section>
+
+  <section class="rep-bloque rep-fotos">
+  <div class="seccion-titulo mt-3"><i class="bi bi-camera"></i> FOTOS DE LA OBRA
+    {% if current_user.es_admin %}<a href="{{ url_for('evidencias.ver', _anchor='fotos') }}" class="btn btn-sm btn-gold ms-2 no-print"><i class="bi bi-upload"></i> Cargar</a>{% endif %}</div>
+  <div class="fotos-grid">
+    {% for pos in [1, 2, 3, 4] %}
+    <div class="foto-celda"><div class="foto-titulo">Foto {{ pos }}</div>{{ foto(p, pos) }}</div>
+    {% endfor %}
+  </div>
+
+  </section>
+
+  <section class="rep-bloque">
+  <div class="seccion-titulo mt-3">OBSERVACIONES
+    {% if current_user.es_admin %}<a href="{{ url_for('evidencias.ver', _anchor='observaciones') }}" class="btn btn-sm btn-gold ms-2 no-print"><i class="bi bi-pencil"></i> Editar</a>{% endif %}</div>
+  <div class="observaciones">{{ p.observaciones or 'Sin observaciones.' }}</div>
+  </section>
+</div>
+
+{{ json_data('datos-reporte', rep) }}
+{{ json_data('datos-curva', curva) }}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/reporte.js') }}"></script>{% endblock %}

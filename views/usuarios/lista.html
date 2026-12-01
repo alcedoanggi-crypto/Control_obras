@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Usuarios y permisos{% endblock %}
+{% block content %}
+<div class="hoja-titulo">
+  <span><i class="bi bi-shield-lock"></i> USUARIOS Y PERMISOS</span>
+  <a href="{{ url_for('usuarios.nuevo') }}" class="btn btn-gold btn-sm"><i class="bi bi-person-plus"></i> Nuevo usuario</a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="card card-hoja h-100">
+      <div class="card-header"><i class="bi bi-person-gear"></i> ADMINISTRADOR</div>
+      <div class="card-body small">
+        Carga y edita toda la información: panel, presupuestos y cotizaciones, curva de avance,
+        fotos, observaciones, empresas y logos, y administra los usuarios.
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card card-hoja h-100">
+      <div class="card-header"><i class="bi bi-eye"></i> SOLO REPORTE (jefe / cliente)</div>
+      <div class="card-body small">
+        Solo ve el <b>Reporte de Obra</b>: puede elegir la empresa, el presupuesto y la cotización,
+        ver los gráficos, la curva, las fotos y las observaciones, e imprimirlo. No puede modificar nada.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card card-hoja">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr>
+        <th>Usuario</th><th>Nombre</th><th>Permiso</th><th>Estado</th><th>Último ingreso</th><th class="text-end">Acciones</th>
+      </tr></thead>
+      <tbody>
+      {% for u in usuarios %}
+        <tr>
+          <td class="fw-bold">{{ u.usuario }}{% if u.id == current_user.id %} <span class="badge text-bg-light">tú</span>{% endif %}</td>
+          <td>{{ u.nombre }}</td>
+          <td><span class="badge {{ 'bg-warning text-dark' if u.es_admin else 'bg-info text-dark' }}">{{ 'ADMINISTRADOR' if u.es_admin else 'SOLO REPORTE' }}</span></td>
+          <td>
+            {% if not u.activo %}<span class="badge text-bg-secondary">Desactivado</span>
+            {% elif u.bloqueado %}<span class="badge text-bg-danger">Bloqueado 5 min</span>
+            {% elif u.debe_cambiar_clave %}<span class="badge text-bg-warning">Clave temporal</span>
+            {% else %}<span class="badge text-bg-success">Activo</span>{% endif %}
+          </td>
+          <td class="small">{{ u.ultimo_ingreso.strftime('%d/%m/%Y %H:%M') if u.ultimo_ingreso else 'Nunca' }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('usuarios.editar', uid=u.id) }}" class="btn btn-sm btn-navy" title="Cambiar permisos"><i class="bi bi-pencil"></i></a>
+            <form method="post" action="{{ url_for('usuarios.restablecer', uid=u.id) }}" class="d-inline"
+                  data-confirm="¿Generar una clave temporal nueva para {{ u.usuario }}?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-secondary" title="Restablecer clave"><i class="bi bi-key"></i></button>
+            </form>
+            {% if u.id != current_user.id %}
+            <form method="post" action="{{ url_for('usuarios.eliminar', uid=u.id) }}" class="d-inline"
+                  data-confirm="¿Eliminar el usuario {{ u.usuario }}?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger" title="Eliminar"><i class="bi bi-trash"></i></button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Nuevo usuario' if es_nuevo else u.usuario }}{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-person-gear"></i> {{ 'NUEVO USUARIO' if es_nuevo else 'PERMISOS DE ' ~ u.usuario|upper }}</span></div>
+<div class="card card-hoja mx-auto form-empresa">
+  <form method="post" class="card-body">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="mb-3"><label class="form-label">Usuario (para ingresar)</label>
+      {% if es_nuevo %}
+      <input name="usuario" value="{{ u.usuario or '' }}" maxlength="50" pattern="[A-Za-z0-9._\-]{3,50}" required class="form-control" placeholder="ej. jefe.obra">
+      {% else %}<input value="{{ u.usuario }}" class="form-control" disabled>{% endif %}
+    </div>
+    <div class="mb-3"><label class="form-label">Nombre completo</label>
+      <input name="nombre" value="{{ u.nombre or '' }}" maxlength="120" required class="form-control"></div>
+
+    <label class="form-label">Permiso</label>
+    {% for clave, texto in roles.items() %}
+    <div class="form-check border rounded p-2 ps-5 mb-2">
+      <input class="form-check-input" type="radio" name="rol" value="{{ clave }}" id="rol-{{ clave }}" {{ 'checked' if u.rol == clave }}>
+      <label class="form-check-label" for="rol-{{ clave }}"><b>{{ 'ADMINISTRADOR' if clave == 'admin' else 'SOLO REPORTE' }}</b><br><span class="small text-muted">{{ texto }}</span></label>
+    </div>
+    {% endfor %}
+
+    {% if es_nuevo %}
+    <div class="mb-3 mt-3"><label class="form-label">Clave temporal (mínimo 8 caracteres)</label>
+      <input type="text" name="clave" minlength="8" required class="form-control" autocomplete="off">
+      <div class="form-text">Entrégasela a la persona; al entrar por primera vez el sistema le pedirá crear su propia clave.</div></div>
+    {% else %}
+    <div class="form-check form-switch mt-3 mb-3">
+      <input class="form-check-input" type="checkbox" name="activo" value="1" id="activo" {{ 'checked' if u.activo }}>
+      <label class="form-check-label" for="activo">Usuario activo (puede ingresar)</label>
+    </div>
+    {% endif %}
+    <div class="d-flex gap-2">
+      <button class="btn btn-navy"><i class="bi bi-save"></i> Guardar</button>
+      <a href="{{ url_for('usuarios.lista') }}" class="btn btn-outline-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

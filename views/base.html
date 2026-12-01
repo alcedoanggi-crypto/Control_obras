@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Control de Obras{% endblock %} · Control de Obras</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body data-moneda="{{ p_activo.moneda if p_activo else '$' }}">
+{% set ep = request.endpoint or '' %}
+{% set es_admin = current_user.is_authenticated and current_user.es_admin %}
+<aside class="sidebar" id="sidebar">
+  <a class="sidebar-brand" href="{{ url_for('panel.inicio') }}">
+    <i class="bi bi-buildings"></i><span>Control de Obras</span>
+  </a>
+  <nav class="sidebar-nav">
+    {% if es_admin %}
+    <a href="{{ url_for('panel.inicio') }}" class="{{ 'active' if ep.startswith('panel.') and ep != 'panel.buscar' }}" title="Panel de Presupuesto">
+      <i class="bi bi-speedometer2"></i><span>Panel de Presupuesto</span></a>
+    <a href="{{ url_for('presupuestos.lista') }}" class="{{ 'active' if ep.startswith('presupuestos.') }}" title="Presupuestos / Cotizaciones">
+      <i class="bi bi-table"></i><span>Presupuestos</span></a>
+    {% endif %}
+    <a href="{{ url_for('reporte.ver') }}" class="{{ 'active' if ep.startswith('reporte.') }}" title="Reporte de Obra">
+      <i class="bi bi-file-earmark-bar-graph"></i><span>Reporte de Obra</span></a>
+    {% if es_admin %}
+    <a href="{{ url_for('evidencias.ver') }}" class="{{ 'active' if ep.startswith('evidencias.') }}" title="Curva de Avance y Evidencias">
+      <i class="bi bi-graph-up-arrow"></i><span>Curva y Evidencias</span></a>
+    <a href="{{ url_for('empresas.lista') }}" class="{{ 'active' if ep.startswith('empresas.') }}" title="Empresas y Archivos">
+      <i class="bi bi-building-gear"></i><span>Empresas y Archivos</span></a>
+    <a href="{{ url_for('panel.buscar') }}" class="{{ 'active' if ep == 'panel.buscar' }}" title="Buscar presupuestos">
+      <i class="bi bi-search"></i><span>Buscar presupuestos</span></a>
+    <div class="sidebar-sep"><span>Administración</span></div>
+    <a href="{{ url_for('usuarios.lista') }}" class="{{ 'active' if ep.startswith('usuarios.') }}" title="Usuarios y permisos">
+      <i class="bi bi-shield-lock"></i><span>Usuarios y permisos</span></a>
+    {% endif %}
+  </nav>
+  <div class="sidebar-ctx">
+    {% if p_activo %}
+    <small>Presupuesto activo</small>
+    <strong>{{ p_activo.numero }}</strong>
+    <span>{{ p_activo.empresa.nombre }}</span>
+    <span class="text-truncate">{{ p_activo.obra or '—' }}</span>
+    {% endif %}
+    {% if current_user.is_authenticated %}
+    <div class="sidebar-user">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-person-circle fs-4"></i>
+        <div class="lh-sm overflow-hidden">
+          <div class="fw-bold text-white text-truncate">{{ current_user.nombre }}</div>
+          <span class="badge {{ 'bg-warning text-dark' if es_admin else 'bg-info text-dark' }}">{{ 'ADMINISTRADOR' if es_admin else 'SOLO REPORTE' }}</span>
+        </div>
+      </div>
+      <div class="d-flex gap-1 mt-2">
+        <a href="{{ url_for('auth.cambiar_clave') }}" class="btn btn-sm btn-outline-light flex-fill" title="Cambiar mi clave"><i class="bi bi-key"></i> Clave</a>
+        <form method="post" action="{{ url_for('auth.logout') }}" class="flex-fill d-grid">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline-light"><i class="bi bi-box-arrow-right"></i> Salir</button>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</aside>
+<div class="sidebar-backdrop" data-sidebar-close></div>
+
+<div class="main">
+  <div class="cabecera">
+  <header class="topbar">
+    <button class="btn btn-icon" type="button" data-sidebar-toggle aria-label="Mostrar u ocultar menú">
+      <i class="bi bi-list"></i>
+    </button>
+    <h1 class="topbar-title">CONTROL DE OBRAS <span class="d-none d-md-inline">| SISTEMA DE PRESUPUESTOS</span></h1>
+    <div class="ms-auto d-flex align-items-center gap-2">
+      {% if p_activo %}
+      <div class="dropdown">
+        <button class="btn btn-gold btn-sm dropdown-toggle" data-bs-toggle="dropdown">
+          {{ p_activo.numero }} <span class="d-none d-lg-inline">· {{ p_activo.empresa.nombre }}</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow small">
+          <li><h6 class="dropdown-header">Cambiar de presupuesto</h6></li>
+          {% for pr in todos_presupuestos %}
+          <li><a class="dropdown-item {{ 'active' if pr.id == p_activo.id }}"
+                 href="{{ url_for('panel.abrir', pid=pr.id, ir=ep if ep in ['presupuestos.lista','reporte.ver','evidencias.ver'] else None) }}">
+            <strong>{{ pr.numero }}</strong> · {{ pr.empresa.nombre }} <span class="text-muted">· {{ pr.obra }}</span></a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      {% if es_admin %}
+      <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#modalNuevoPresupuesto">
+        <i class="bi bi-plus-lg"></i><span class="d-none d-sm-inline"> Nuevo presupuesto</span>
+      </button>
+      {% endif %}
+    </div>
+  </header>
+  {% if es_admin and p_activo %}
+  <!-- Barra de ACCIONES (siempre visible para el administrador) -->
+  <nav class="barra-acciones" aria-label="Acciones">
+    <span class="barra-label"><i class="bi bi-lightning-charge-fill"></i> ACCIONES</span>
+    <a href="{{ url_for('empresas.nueva') }}" class="accion verde" title="Registrar una empresa y su logo">
+      <i class="bi bi-building-add"></i><span>Nueva empresa</span></a>
+    <form method="post" action="{{ url_for('panel.nueva_cotizacion') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="accion azul" title="Agregar una cotización con {{ p_activo.filas_por_cotizacion }} filas vacías">
+        <i class="bi bi-file-earmark-plus"></i><span>Nueva cotización</span></button>
+    </form>
+    {% if ep == 'panel.inicio' %}
+    <button form="form-panel" class="accion navy" title="Guardar los datos del panel">
+      <i class="bi bi-floppy"></i><span>Guardar</span></button>
+    {% else %}
+    <a href="{{ url_for('panel.inicio') }}" class="accion navy" title="Ir al panel para editar y guardar los datos del presupuesto">
+      <i class="bi bi-floppy"></i><span>Guardar</span></a>
+    {% endif %}
+    <button type="button" class="accion gris" data-bs-toggle="modal" data-bs-target="#modalBuscar" title="Buscar presupuestos por fecha">
+      <i class="bi bi-search"></i><span>Buscar por fecha</span></button>
+    <a href="{{ url_for('evidencias.ver', _anchor='fotos') }}" class="accion dorado" title="Subir o reemplazar las 4 fotos de la obra">
+      <i class="bi bi-camera-fill"></i><span>Cargar fotos</span></a>
+    <a href="{{ url_for('reporte.ver') }}" class="accion celeste" title="Ver el reporte de obra">
+      <i class="bi bi-bar-chart-fill"></i><span>Ver reporte</span></a>
+    <button type="button" class="accion rojo" data-bs-toggle="modal" data-bs-target="#modalEliminarCot" title="Eliminar una cotización">
+      <i class="bi bi-trash3-fill"></i><span>Eliminar cotización</span></button>
+  </nav>
+  {% elif current_user.is_authenticated and p_activo %}
+  <!-- Perfil SOLO REPORTE (jefe): única acción disponible -->
+  <nav class="barra-acciones" aria-label="Acciones">
+    <span class="barra-label"><i class="bi bi-lightning-charge-fill"></i> ACCIONES</span>
+    <a href="{{ url_for('reporte.ver') }}" class="accion celeste" title="Ver el reporte de obra">
+      <i class="bi bi-bar-chart-fill"></i><span>Ver reporte</span></a>
+  </nav>
+  {% endif %}
+  </div>
+
+  <div class="content">
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in mensajes %}
+      <div class="alert alert-{{ cat }} alert-dismissible fade show py-2" role="alert">
+        {{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </div>
+</div>
+
+<!-- Modal: nuevo presupuesto -->
+{% if es_admin %}
+<div class="modal fade" id="modalNuevoPresupuesto" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="post" action="{{ url_for('panel.nuevo') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header bg-navy text-white">
+        <h5 class="modal-title"><i class="bi bi-file-earmark-plus"></i> Nuevo presupuesto</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        {% if todas_empresas %}
+        <div class="mb-3">
+          <label class="form-label">Empresa</label>
+          <select name="empresa_id" class="form-select" required>
+            {% for e in todas_empresas %}<option value="{{ e.id }}" {{ 'selected' if p_activo and p_activo.empresa_id == e.id }}>{{ e.nombre }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="row g-2">
+          <div class="col-6"><label class="form-label">N° presupuesto</label>
+            <input name="numero" class="form-control" placeholder="Automático (PRES-###)"></div>
+          <div class="col-6"><label class="form-label">Duración (días)</label>
+            <input name="duracion_dias" type="number" min="1" max="3650" value="30" class="form-control"></div>
+          <div class="col-12"><label class="form-label">Obra</label>
+            <input name="obra" class="form-control" maxlength="200"></div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Se crea con la COTIZACIÓN 1 y 6 filas vacías.</p>
+        {% else %}
+        <p class="mb-0">Primero registra una empresa (con su logo).</p>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        {% if todas_empresas %}
+        <button class="btn btn-navy"><i class="bi bi-check-lg"></i> Crear</button>
+        {% else %}
+        <a class="btn btn-navy" href="{{ url_for('empresas.nueva') }}">Nueva empresa</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+{% if es_admin and p_activo %}
+<!-- Modal: buscar por fecha -->
+<div class="modal fade" id="modalBuscar" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="get" action="{{ url_for('panel.buscar') }}">
+      <div class="modal-header bg-navy text-white">
+        <h5 class="modal-title"><i class="bi bi-search"></i> Buscar presupuestos por fecha</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body row g-2">
+        <div class="col-6"><label class="form-label">Desde</label><input type="date" name="desde" class="form-control"></div>
+        <div class="col-6"><label class="form-label">Hasta</label><input type="date" name="hasta" class="form-control"></div>
+        <div class="col-12"><label class="form-label">Empresa (opcional)</label>
+          <select name="empresa" class="form-select"><option value="">Todas</option>
+            {% for e in todas_empresas %}<option value="{{ e.id }}">{{ e.nombre }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-navy"><i class="bi bi-search"></i> Buscar</button></div>
+    </form>
+  </div>
+</div>
+
+<!-- Modal: eliminar cotización -->
+<div class="modal fade" id="modalEliminarCot" tabindex="-1">
+  <div class="modal-dialog">
+    <form class="modal-content" method="post" action="{{ url_for('panel.eliminar_cotizacion') }}"
+          data-confirm="¿Eliminar la cotización seleccionada con todas sus partidas? No se puede deshacer.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title"><i class="bi bi-trash3"></i> Eliminar cotización · {{ p_activo.numero }}</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        {% if p_activo.cotizaciones %}
+        <select name="cotizacion_id" class="form-select">
+          {% for cot in p_activo.cotizaciones %}<option value="{{ cot.id }}">{{ cot.titulo }} · {{ cot.partidas|length }} partidas</option>{% endfor %}
+        </select>
+        <p class="small text-muted mt-2 mb-0">Las cotizaciones restantes se renumeran (1, 2, 3…).</p>
+        {% else %}<p class="mb-0">Este presupuesto no tiene cotizaciones.</p>{% endif %}
+      </div>
+      <div class="modal-footer">{% if p_activo.cotizaciones %}<button class="btn btn-danger">Eliminar</button>{% endif %}</div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
