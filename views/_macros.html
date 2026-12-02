@@ -19,3 +19,25 @@
 {% macro json_data(id, data) -%}
 <script type="application/json" id="{{ id }}">{{ data | tojson }}</script>
 {%- endmacro %}
+
+{% macro elegir_empresas(empresas) -%}
+        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+          <label class="form-label fw-bold mb-0">1. Elige la empresa</label>
+          <div class="elegir-buscar ms-auto">
+            <i class="bi bi-search"></i>
+            <input type="search" class="form-control form-control-sm" placeholder="Buscar empresa o RIF…" data-filtrar-empresas autocomplete="off">
+          </div>
+        </div>
+        <div class="elegir-empresas mb-3" role="radiogroup" aria-label="Empresa">
+          {% for e in empresas %}
+          <label class="elegir-empresa" data-buscar="{{ (e.nombre ~ ' ' ~ (e.rif or ''))|lower }}">
+            <input type="radio" name="empresa_id" value="{{ e.id }}" required>
+            <span class="ee-logo">{{ logo(e, 'logo-elegir') }}</span>
+            <span class="ee-nombre">{{ e.nombre }}</span>
+            <span class="ee-rif">{{ e.rif or 'Sin RIF' }} · {{ e.presupuestos|length }} presupuesto(s)</span>
+            <i class="bi bi-check-circle-fill ee-check"></i>
+          </label>
+          {% endfor %}
+          <p class="text-muted small text-center py-3 mb-0 w-100" data-sin-empresas hidden>No hay empresas con ese nombre.</p>
+        </div>
+{%- endmacro %}

@@ -1,4 +1,4 @@
-<!doctype html>
+{% from "_macros.html" import logo, elegir_empresas %}<!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
@@ -32,7 +32,17 @@
       <i class="bi bi-building-gear"></i><span>Empresas y Archivos</span></a>
     <a href="{{ url_for('panel.buscar') }}" class="{{ 'active' if ep == 'panel.buscar' }}" title="Buscar presupuestos">
       <i class="bi bi-search"></i><span>Buscar presupuestos</span></a>
+    <a href="{{ url_for('inventario.lista') }}" class="{{ 'active' if ep == 'inventario.lista' }}" title="Inventario: presupuestos agregados, cerrar o reabrir">
+      <i class="bi bi-box-seam"></i><span>Inventario</span></a>
+    <a href="{{ url_for('inventario.historial') }}" class="{{ 'active' if ep == 'inventario.historial' }}" title="Historial: cotizaciones por presupuesto y su estatus">
+      <i class="bi bi-clock-history"></i><span>Historial</span></a>
     <div class="sidebar-sep"><span>Administración</span></div>
+    <a href="{{ url_for('inventario.respaldos') }}" class="{{ 'active' if ep.startswith('inventario.') and 'respaldo' in ep }}" title="Respaldos: log y descarga de las copias de seguridad">
+      <i class="bi bi-shield-check"></i><span>Respaldos (log)</span></a>
+    <a href="{{ url_for('seguridad.bitacora') }}" class="{{ 'active' if ep == 'seguridad.bitacora' }}" title="Bitácora de seguridad: ingresos, cambios y eliminaciones">
+      <i class="bi bi-journal-check"></i><span>Bitácora de seguridad</span></a>
+    <a href="{{ url_for('seguridad.vaciar') }}" class="{{ 'active' if ep == 'seguridad.vaciar' }}" title="Borrar toda la información para empezar de cero">
+      <i class="bi bi-exclamation-octagon text-danger"></i><span>Vaciar información</span></a>
     <a href="{{ url_for('usuarios.lista') }}" class="{{ 'active' if ep.startswith('usuarios.') }}" title="Usuarios y permisos">
       <i class="bi bi-shield-lock"></i><span>Usuarios y permisos</span></a>
     {% endif %}
@@ -102,9 +112,14 @@
     <span class="barra-label"><i class="bi bi-lightning-charge-fill"></i> ACCIONES</span>
     <a href="{{ url_for('empresas.nueva') }}" class="accion verde" title="Registrar una empresa y su logo">
       <i class="bi bi-building-add"></i><span>Nueva empresa</span></a>
+    <button type="button" class="accion morado" data-bs-toggle="modal" data-bs-target="#modalNuevoPresupuesto" title="Crear un presupuesto nuevo para cualquier empresa">
+      <i class="bi bi-folder-plus"></i><span>Nuevo presupuesto</span></button>
     <form method="post" action="{{ url_for('panel.nueva_cotizacion') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="accion azul" title="Agregar una cotización con {{ p_activo.filas_por_cotizacion }} filas vacías">
+      {% set sig_cot = (p_activo.cotizaciones|map(attribute='numero')|max if p_activo.cotizaciones else 0) + 1 %}
+      <button class="accion azul" title="Agregar una cotización nueva"
+              data-confirm="¿Desea agregar otra cotización adicional al presupuesto {{ p_activo.numero }}? Se creará la COTIZACIÓN {{ sig_cot }} {{ ('con ' ~ p_activo.filas_por_cotizacion ~ ' filas vacías') if p_activo.filas_por_cotizacion else 'sin filas (luego importas el Excel o agregas filas)' }}."
+              data-confirm-titulo="Nueva cotización" data-confirm-tipo="nuevo" data-confirm-boton="Sí, agregar">
         <i class="bi bi-file-earmark-plus"></i><span>Nueva cotización</span></button>
     </form>
     {% if ep == 'panel.inicio' %}
@@ -120,6 +135,8 @@
       <i class="bi bi-camera-fill"></i><span>Cargar fotos</span></a>
     <a href="{{ url_for('reporte.ver') }}" class="accion celeste" title="Ver el reporte de obra">
       <i class="bi bi-bar-chart-fill"></i><span>Ver reporte</span></a>
+    <button type="button" class="accion turquesa" data-bs-toggle="modal" data-bs-target="#modalAutomatico" title="Crear presupuesto y cotización automáticamente desde un Excel">
+      <i class="bi bi-magic"></i><span>Presupuesto automático</span></button>
     <button type="button" class="accion rojo" data-bs-toggle="modal" data-bs-target="#modalEliminarCot" title="Eliminar una cotización">
       <i class="bi bi-trash3-fill"></i><span>Eliminar cotización</span></button>
   </nav>
@@ -141,14 +158,61 @@
       </div>
       {% endfor %}
     {% endwith %}
+    {% if p_activo and p_activo.cerrado and es_admin and (ep.startswith('presupuestos.') or ep.startswith('evidencias.') or ep == 'panel.inicio') %}
+    <div class="alert alert-secondary d-flex align-items-center gap-2 py-2">
+      <i class="bi bi-lock-fill fs-5"></i>
+      <div class="flex-fill">El presupuesto <b>{{ p_activo.numero }}</b> está <b>CERRADO</b> desde el {{ p_activo.cerrado_en|fecha }}:
+        solo lectura. Puedes verlo y exportarlo, pero no modificarlo.</div>
+      <a class="btn btn-sm btn-outline-dark" href="{{ url_for('inventario.lista') }}">Ir a Inventario</a>
+    </div>
+    {% endif %}
     {% block content %}{% endblock %}
   </div>
 </div>
 
+<!-- Modal: presupuesto automático (empresa + Excel → presupuesto y cotizaciones) -->
+{% if es_admin %}
+<div class="modal fade" id="modalAutomatico" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+    <form class="modal-content" method="post" action="{{ url_for('panel.nuevo_automatico') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, #0f766e, #14b8a6);">
+        <h5 class="modal-title"><i class="bi bi-magic"></i> Presupuesto automático</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        {% if todas_empresas %}
+        <div class="alert alert-info small py-2"><i class="bi bi-lightning-charge-fill"></i>
+          En un solo paso: se crea el presupuesto con su <b>N° automático</b>, se toman <b>Obra, Ubicación y Cliente</b>
+          del Excel y cada hoja con partidas se carga como una <b>cotización</b> (todas sus filas).</div>
+        {{ elegir_empresas(todas_empresas) }}
+        <label class="form-label fw-bold">2. Archivo de Excel (.xlsx)</label>
+        <div class="row g-2 align-items-end">
+          <div class="col-md-9"><input type="file" name="archivo" accept=".xlsx,.xlsm" required class="form-control"></div>
+          <div class="col-md-3"><label class="form-label small mb-1">Duración (días)</label>
+            <input name="duracion_dias" type="number" min="1" max="3650" value="30" class="form-control"></div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Columnas que se leen: Código, Descripción, Unidad, Cantidad, P.U., Total y <b>Costo</b> (opcional → COSTO EMPRESA).</p>
+        {% else %}
+        <p class="mb-0">Primero registra una empresa (con su logo).</p>
+        {% endif %}
+      </div>
+      <div class="modal-footer">
+        {% if todas_empresas %}
+        <button class="btn text-white" style="background:#0f766e"><i class="bi bi-magic"></i> Crear automáticamente</button>
+        {% else %}
+        <a class="btn btn-navy" href="{{ url_for('empresas.nueva') }}">Nueva empresa</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
 <!-- Modal: nuevo presupuesto -->
 {% if es_admin %}
 <div class="modal fade" id="modalNuevoPresupuesto" tabindex="-1">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
     <form class="modal-content" method="post" action="{{ url_for('panel.nuevo') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="modal-header bg-navy text-white">
@@ -157,12 +221,8 @@
       </div>
       <div class="modal-body">
         {% if todas_empresas %}
-        <div class="mb-3">
-          <label class="form-label">Empresa</label>
-          <select name="empresa_id" class="form-select" required>
-            {% for e in todas_empresas %}<option value="{{ e.id }}" {{ 'selected' if p_activo and p_activo.empresa_id == e.id }}>{{ e.nombre }}</option>{% endfor %}
-          </select>
-        </div>
+        {{ elegir_empresas(todas_empresas) }}
+        <label class="form-label fw-bold">2. Datos del presupuesto</label>
         <div class="row g-2">
           <div class="col-6"><label class="form-label">N° presupuesto</label>
             <input name="numero" class="form-control" placeholder="Automático (PRES-###)"></div>
@@ -171,7 +231,7 @@
           <div class="col-12"><label class="form-label">Obra</label>
             <input name="obra" class="form-control" maxlength="200"></div>
         </div>
-        <p class="small text-muted mt-2 mb-0">Se crea con la COTIZACIÓN 1 y 6 filas vacías.</p>
+        <p class="small text-muted mt-2 mb-0">Se crea con la COTIZACIÓN 1 vacía (sin filas): luego importas el Excel o agregas filas.</p>
         {% else %}
         <p class="mb-0">Primero registra una empresa (con su logo).</p>
         {% endif %}
@@ -191,7 +251,7 @@
 {% if es_admin and p_activo %}
 <!-- Modal: buscar por fecha -->
 <div class="modal fade" id="modalBuscar" tabindex="-1">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" method="get" action="{{ url_for('panel.buscar') }}">
       <div class="modal-header bg-navy text-white">
         <h5 class="modal-title"><i class="bi bi-search"></i> Buscar presupuestos por fecha</h5>
@@ -211,7 +271,7 @@
 
 <!-- Modal: eliminar cotización -->
 <div class="modal fade" id="modalEliminarCot" tabindex="-1">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" method="post" action="{{ url_for('panel.eliminar_cotizacion') }}"
           data-confirm="¿Eliminar la cotización seleccionada con todas sus partidas? No se puede deshacer.">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

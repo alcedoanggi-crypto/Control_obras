@@ -82,6 +82,8 @@ body.sidebar-mini .sidebar-sep { margin: .5rem; padding: 0; height: 1px; }
 .accion:active { transform: translateY(0); box-shadow: 0 1px 0 rgba(0,0,0,.2); }
 .accion:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .accion.verde { --c: #2f7d55; }
+.accion.morado { --c: #6f42c1; }
+.accion.turquesa { --c: #0f766e; }
 .accion.azul { --c: #2a6fb3; }
 .accion.navy { --c: var(--navy-2); }
 .accion.gris { --c: #5d6b80; }
@@ -259,7 +261,7 @@ body.sidebar-mini .sidebar-brand { justify-content: center; padding: 1rem .5rem;
   .card-hoja, .kpis-rep, .foto-celda, .tabla-rep, .observaciones { break-inside: avoid; }
 
   /* Reporte de Obra en hoja carta/A4 vertical, sin huecos */
-  @page { size: A4 portrait; margin: 10mm; }
+  @page { size: A4 portrait; margin: 8mm; }
   .barra-acciones { display: none !important; }
   /* Sin saltos forzados: las secciones siguen una tras otra; solo el título nunca queda solo
      al final de la hoja y cada tarjeta / foto no se parte por la mitad */
@@ -349,3 +351,167 @@ form:not(.bloqueado) .celda-input[data-editable] { box-shadow: inset 0 0 0 1px v
 }
 @keyframes aparecer { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .tabla-presupuesto .col-avance .input-group { flex-wrap: nowrap; }
+
+/* ---------- Buscador del reporte ---------- */
+.rep-filtros { padding: .6rem 1rem; gap: .75rem; }
+.buscador { position: relative; flex: 1 1 340px; max-width: 520px; }
+.buscador-icono { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: #8a97ab; pointer-events: none; }
+.buscador-input {
+  width: 100%; border: 2px solid transparent; border-radius: 999px; padding: .45rem 2.4rem .45rem 2.3rem;
+  background: #fff; color: #1b2f55; font-weight: 600; font-size: .9rem; outline: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,.18); transition: border-color .15s, box-shadow .15s;
+}
+.buscador-input::placeholder { color: #95a1b3; font-weight: 500; }
+.buscador-input:focus { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(201,162,39,.25); }
+.buscador-kbd { position: absolute; right: .8rem; top: 50%; transform: translateY(-50%); background: #eef1f6; color: #6b7a90;
+  border: 1px solid #d5dbe5; border-radius: .3rem; font-size: .7rem; padding: 0 .35rem; }
+.buscador-input:focus ~ .buscador-kbd { display: none !important; }
+.buscador-lista {
+  position: absolute; z-index: 1060; top: calc(100% + 6px); left: 0; right: 0; margin: 0; padding: .35rem; list-style: none;
+  background: #fff; border-radius: .8rem; box-shadow: 0 14px 40px rgba(15,31,61,.28); max-height: 380px; overflow-y: auto;
+  animation: buscadorAbrir .14s ease-out;
+}
+@keyframes buscadorAbrir { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.buscador-lista li { display: flex; align-items: center; gap: .7rem; padding: .5rem .6rem; border-radius: .55rem; cursor: pointer; color: #1b2f55; }
+.buscador-lista li.activo, .buscador-lista li[data-url]:hover { background: #f1f5fb; }
+.buscador-lista li.activo { box-shadow: inset 3px 0 0 var(--gold); }
+.buscador-lista mark { background: #fdeeb5; color: inherit; padding: 0 .1rem; border-radius: .2rem; }
+.bl-logo { flex: 0 0 44px; height: 34px; display: flex; align-items: center; justify-content: center; background: #f6f8fb;
+  border: 1px solid #e3e8f0; border-radius: .4rem; overflow: hidden; color: #9aa5b5; }
+.bl-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.bl-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.bl-linea1 { font-size: .86rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-linea2 { font-size: .75rem; color: #6b7a90; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-meta { display: flex; flex-direction: column; align-items: flex-end; gap: .15rem; font-size: .7rem; color: #8a97ab; white-space: nowrap; }
+.bl-vacio { color: #6b7a90 !important; justify-content: center; cursor: default !important; padding: 1rem !important; }
+.buscador-actual { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.chip-rep { display: inline-flex; align-items: center; gap: .35rem; background: rgba(255,255,255,.12); color: #fff;
+  border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: .22rem .75rem; font-size: .8rem; font-weight: 600; }
+.chip-btn { cursor: pointer; }
+.chip-btn:hover { background: rgba(255,255,255,.22); }
+.chip-cerrado { background: rgba(255,255,255,.9); color: #495057; }
+.rep-meta { opacity: .9; }
+
+/* ---------- Gráficos: tarjetas más limpias ---------- */
+.reporte .card-hoja, .panel-graficos .card-hoja { border-radius: .8rem; box-shadow: 0 4px 18px rgba(15,31,61,.07); border: 1px solid #e6ebf2; }
+.reporte .card-body > .fw-bold.text-center { color: #1b2f55; font-size: .95rem; letter-spacing: .01em; }
+
+@media (max-width: 768px) {
+  .buscador { flex: 1 1 100%; max-width: none; }
+  .bl-meta { display: none; }
+}
+
+/* ---------- Modales: centrados y llamativos (todo el sistema) ---------- */
+.modal-content { border: 0; border-radius: 1rem; overflow: hidden; box-shadow: 0 24px 60px rgba(15,31,61,.35); }
+.modal-header { padding: 1rem 1.25rem; border-bottom: 0; }
+.modal-header .modal-title { font-weight: 800; }
+.modal-body { padding: 1.25rem; }
+.modal-footer { border-top: 0; padding: 0 1.25rem 1.25rem; justify-content: center; gap: .6rem; }
+.modal-footer .btn { min-width: 150px; padding: .55rem 1.2rem; font-weight: 700; border-radius: .6rem; }
+.modal-footer .btn:not(.btn-outline-secondary) { box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+.modal-backdrop.show { opacity: .6; }
+.modal.fade .modal-dialog { transform: scale(.92); transition: transform .18s ease-out; }
+.modal.show .modal-dialog { transform: none; }
+
+/* Modal de confirmación (reemplaza la ventana «192.168.0.106 dice…») */
+.modal-confirmar .modal-dialog { max-width: 440px; }
+.modal-confirmar .modal-body { padding: 2rem 1.75rem 1rem; }
+.mc-icono { width: 78px; height: 78px; border-radius: 50%; margin: 0 auto 1rem; display: flex; align-items: center; justify-content: center;
+  font-size: 2.4rem; animation: mcPulso .45s ease-out; }
+@keyframes mcPulso { 0% { transform: scale(.5); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: none; opacity: 1; } }
+.mc-titulo { font-weight: 800; color: #1b2f55; margin-bottom: .5rem; }
+.mc-texto { color: #4a5a72; font-size: .98rem; margin-bottom: 0; white-space: pre-line; }
+.mc-botones { display: flex; gap: .7rem; justify-content: center; padding: 1rem 1.75rem 1.75rem; }
+.mc-botones .btn { flex: 1; font-weight: 700; border-radius: .7rem; font-size: 1rem; }
+.mc-cancelar { background: #eef1f6; color: #4a5a72; border: 0; }
+.mc-cancelar:hover { background: #e1e6ee; color: #1b2f55; }
+.mc-aceptar { box-shadow: 0 8px 20px rgba(0,0,0,.2); }
+.mc-aceptar.btn-warning { color: #1a1a1a; }
+
+/* ---------- Tarjetas de resumen (Historial / Inventario) ---------- */
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .9rem; }
+.kpi-card { position: relative; overflow: hidden; display: flex; align-items: center; gap: .9rem; padding: 1rem 1.1rem;
+  border-radius: .9rem; color: #fff; text-decoration: none; box-shadow: 0 8px 22px rgba(15,31,61,.16);
+  transition: transform .15s, box-shadow .15s; }
+.kpi-card:hover { transform: translateY(-3px); box-shadow: 0 14px 28px rgba(15,31,61,.24); color: #fff; }
+.kpi-card::after { content: ""; position: absolute; right: -28px; top: -28px; width: 110px; height: 110px; border-radius: 50%;
+  background: rgba(255,255,255,.12); }
+.kpi-icono { flex: 0 0 52px; height: 52px; border-radius: .8rem; background: rgba(255,255,255,.2); display: flex;
+  align-items: center; justify-content: center; font-size: 1.6rem; }
+.kpi-num { font-size: 2rem; font-weight: 800; line-height: 1; }
+.kpi-txt { font-size: .82rem; font-weight: 600; opacity: .92; text-transform: uppercase; letter-spacing: .03em; }
+.kpi-navy { background: linear-gradient(135deg, #1b2f55, #2d4a80); }
+.kpi-verde { background: linear-gradient(135deg, #1f8a5b, #3cc08a); }
+.kpi-gris { background: linear-gradient(135deg, #5b6675, #8a96a8); }
+.kpi-azul { background: linear-gradient(135deg, #2f6fb5, #5aa9e6); }
+.kpi-dorado { background: linear-gradient(135deg, #b8860b, #e0b53a); }
+.kpi-rojo { background: linear-gradient(135deg, #a83a36, #e0605b); }
+.kpi-card.activo { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* ---------- Cotizaciones: scroll propio y encabezado fijo ---------- */
+.tabla-wrap {
+  max-height: 68vh; overflow: auto; border-radius: .5rem; border: 1px solid #d5dde8;
+  box-shadow: 0 4px 14px rgba(15,31,61,.08); scrollbar-width: thin; scrollbar-color: #9aa8bd #eef1f6;
+}
+.tabla-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+.tabla-wrap::-webkit-scrollbar-track { background: #eef1f6; }
+.tabla-wrap::-webkit-scrollbar-thumb { background: #9aa8bd; border-radius: 10px; border: 2px solid #eef1f6; }
+.tabla-wrap::-webkit-scrollbar-thumb:hover { background: #6b7a90; }
+.tabla-wrap .tabla-presupuesto { border-collapse: separate; border-spacing: 0; }
+.tabla-wrap .tabla-presupuesto thead tr.grupo th { position: sticky; top: 0; z-index: 3; height: 34px; }
+.tabla-wrap .tabla-presupuesto thead tr:not(.grupo) th { position: sticky; top: 34px; z-index: 3; box-shadow: 0 2px 0 #b9c6d8; }
+/* Fila TOTAL siempre visible al pie de la tabla mientras se baja */
+.tabla-wrap .tabla-presupuesto tfoot tr.fila-total:first-child > * { position: sticky; bottom: 0; z-index: 2; }
+/* Cotización bloqueada: sin la columna vacía de «eliminar partida» */
+.cot-bloqueada .tabla-presupuesto .no-print { display: none; }
+html.modo-impresion .tabla-wrap { max-height: none; overflow: visible; box-shadow: none; }
+@media print { .tabla-wrap { max-height: none !important; overflow: visible !important; } }
+
+/* ---------- Fotos: las 4 con la misma medida (igual al recuadro «Sin foto») ---------- */
+.foto-celda > a { display: block; width: 100%; }
+.foto-img { display: block; width: 100%; height: 220px; max-height: none; object-fit: contain; padding: .25rem;
+  border-radius: .4rem; border: 1px solid #e3e8f0; background: #f6f8fb; }
+html.modo-impresion .reporte .foto-img { height: 150px; max-height: none; }
+@media (max-width: 767.98px) { .foto-img { height: 110px; max-height: none; } }
+
+/* ---------- Logos de empresas: todos en un recuadro de la misma medida ---------- */
+.logo-card { display: block; width: 100%; height: 120px; max-height: none; max-width: 100%; object-fit: contain; margin: 0 auto; }
+.logo-vacio.logo-card { display: flex; width: 100%; height: 120px; }
+
+/* ---------- Nuevo presupuesto: elegir la empresa por su logo ---------- */
+.elegir-buscar { position: relative; min-width: 240px; }
+.elegir-buscar i { position: absolute; left: .65rem; top: 50%; transform: translateY(-50%); color: #8a97ab; }
+.elegir-buscar input { padding-left: 2rem; border-radius: 999px; }
+.elegir-empresas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .75rem;
+  max-height: 46vh; overflow-y: auto; padding: .25rem; }
+.elegir-empresa { position: relative; display: flex; flex-direction: column; align-items: center; gap: .3rem; text-align: center;
+  padding: .75rem .6rem; border: 2px solid #e3e8f0; border-radius: .8rem; background: #fff; cursor: pointer;
+  transition: border-color .15s, box-shadow .15s, transform .15s; }
+.elegir-empresa:hover { border-color: #b9c6d8; transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15,31,61,.1); }
+.elegir-empresa input { position: absolute; opacity: 0; width: 1px; height: 1px; top: 50%; left: 50%; }
+.ee-logo { width: 100%; height: 78px; display: flex; align-items: center; justify-content: center; }
+.logo-elegir { display: block; width: 100%; height: 78px; object-fit: contain; }
+.logo-vacio.logo-elegir { display: flex; min-width: 0; min-height: 0; font-size: .75rem; }
+.ee-nombre { font-weight: 700; color: #1b2f55; font-size: .82rem; line-height: 1.2; }
+.ee-rif { font-size: .7rem; color: #8a97ab; }
+.ee-check { position: absolute; top: .4rem; right: .5rem; font-size: 1.3rem; color: var(--gold); opacity: 0; transform: scale(.5);
+  transition: opacity .15s, transform .15s; }
+.elegir-empresa:has(input:checked) { border-color: var(--gold); background: #fffbea; box-shadow: 0 0 0 4px rgba(201,162,39,.25); }
+.elegir-empresa:has(input:checked) .ee-check { opacity: 1; transform: none; }
+.elegir-empresa:has(input:focus-visible) { outline: 3px solid #2f6fb5; outline-offset: 2px; }
+.elegir-empresa[hidden] { display: none; }
+
+
+/* ---------- Reporte en UNA sola página (PDF / impresión) ---------- */
+/* app.js mide el reporte y le aplica un zoom para que quepa completo en una hoja A4 */
+html.modo-impresion .reporte .no-print { display: none !important; }
+html.modo-impresion .reporte .chart-box { height: 190px; }
+html.modo-impresion .reporte .chart-box.chart-sm { height: 100px; }
+html.modo-impresion .reporte .chart-box.chart-lg { height: 200px; }
+html.modo-impresion .reporte .foto-img, html.modo-impresion .reporte .foto-vacia { height: 130px; }
+html.modo-impresion .reporte .observaciones { min-height: 50px; }
+@media print {
+  html, body, .main, .content { min-height: 0 !important; height: auto !important; }
+  .reporte { break-inside: avoid; break-after: avoid; }
+  .reporte .seccion-titulo, .reporte .rep-fotos, .reporte .card-hoja, .reporte .foto-celda { break-before: auto; }
+}

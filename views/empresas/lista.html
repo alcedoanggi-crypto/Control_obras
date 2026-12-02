@@ -21,14 +21,38 @@
           <a href="{{ url_for('empresas.editar', eid=e.id) }}" class="btn btn-sm btn-navy"><i class="bi bi-pencil"></i> Editar / logo</a>
           {% if e.presupuestos %}
           <a href="{{ url_for('reporte.ver', empresa=e.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart"></i> Reporte</a>
-          {% else %}
-          <form method="post" action="{{ url_for('empresas.eliminar', eid=e.id) }}" data-confirm="¿Eliminar la empresa {{ e.nombre }}?">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
-          </form>
           {% endif %}
+          <button type="button" class="btn btn-sm btn-outline-danger ms-auto" data-bs-toggle="modal" data-bs-target="#eliminarEmpresa{{ e.id }}">
+            <i class="bi bi-trash"></i> Eliminar</button>
         </div>
       </div>
+    </div>
+  </div>
+  <!-- Modal: eliminar empresa (pide la clave) -->
+  <div class="modal fade" id="eliminarEmpresa{{ e.id }}" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content" method="post" action="{{ url_for('empresas.eliminar', eid=e.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title"><i class="bi bi-trash3"></i> Eliminar «{{ e.nombre }}»</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          {% if e.presupuestos %}
+          <div class="alert alert-danger small">
+            <b>También se eliminarán sus {{ e.presupuestos|length }} presupuesto(s)</b> con todas sus cotizaciones,
+            curva de avance y fotos: {{ e.presupuestos|map(attribute='numero')|join(', ') }}.
+            <br>No se puede deshacer (salvo restaurando un respaldo).
+          </div>
+          {% else %}
+          <p class="small">La empresa no tiene presupuestos. Se eliminará con su logo.</p>
+          {% endif %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button class="btn btn-danger"><i class="bi bi-trash3"></i> Eliminar definitivamente</button>
+        </div>
+      </form>
     </div>
   </div>
   {% else %}

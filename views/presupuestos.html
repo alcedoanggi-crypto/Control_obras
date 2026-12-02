@@ -46,7 +46,7 @@
           <div class="caja-filas-titulo">AGREGAR FILAS A LAS COTIZACIONES</div>
           <div class="d-flex gap-2 align-items-center p-2">
             <label class="small fw-bold text-nowrap">Filas por cotización</label>
-            <input type="number" name="filas" min="1" max="100" value="{{ p.filas_por_cotizacion }}" class="form-control form-control-sm celda-input text-center">
+            <input type="number" name="filas" min="0" max="500" value="{{ p.filas_por_cotizacion }}" class="form-control form-control-sm celda-input text-center">
           </div>
           <div class="d-flex gap-2 px-2 pb-2">
             <select name="destino" class="form-select form-select-sm">
@@ -137,6 +137,11 @@
                 <i class="bi bi-x-circle"></i></button>
             </td>
           </tr>
+        {% else %}
+          <tr class="sin-partidas"><td colspan="16" class="text-center text-muted py-4">
+            <i class="bi bi-inbox fs-3 d-block mb-1"></i>
+            Esta cotización no tiene partidas. Usa <b>Importar Excel</b> o escribe cuántas filas en <b>Filas por cotización</b> y pulsa <b>AGREGAR FILAS</b>.
+          </td></tr>
         {% endfor %}
         </tbody>
         <tfoot>
@@ -163,9 +168,11 @@
         <i class="bi bi-pencil-square"></i> Editar {{ cc.titulo|lower }}</button>
       <button class="btn btn-navy btn-sm" data-modo-edicion><i class="bi bi-save"></i> Guardar {{ cc.titulo|lower }}</button>
       <button type="button" class="btn btn-outline-secondary btn-sm d-none" data-cancelar-cot>Cancelar</button>
+      {% if p.filas_por_cotizacion %}
       <button class="btn btn-outline-secondary btn-sm" data-modo-edicion formaction="{{ url_for('presupuestos.agregar_filas') }}" formnovalidate
               name="destino" value="{{ cc.id }}" data-confirm="Se agregarán {{ p.filas_por_cotizacion }} filas. Los cambios sin guardar se perderán. ¿Continuar?">
         <i class="bi bi-plus-lg"></i> {{ p.filas_por_cotizacion }} filas más</button>
+      {% endif %}
       {% if request.args.get('guardada') == cc.numero|string %}
       <span class="msg-guardado" data-msg-guardado role="status"><i class="bi bi-check-circle-fill"></i> {{ cc.titulo|capitalize }} guardada. Si necesitas cambiar algo, pulsa «Editar».</span>
       {% endif %}
@@ -179,7 +186,7 @@
 
 <!-- Modal: importar Excel -->
 <div class="modal fade" id="modalImportar" tabindex="-1">
-  <div class="modal-dialog modal-lg">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
     <form class="modal-content" method="post" action="{{ url_for('presupuestos.importar_excel') }}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="modal-header text-white bg-success">
@@ -206,10 +213,17 @@
         <div class="alert alert-light border small mb-0">
           <b>Formato que se lee</b> (igual al de tu presupuesto en Excel):
           <table class="table table-sm table-bordered bg-white mt-2 mb-2 text-center">
-            <tr class="table-light fw-bold"><td>Part No.</td><td>Descripción</td><td>Unidad</td><td>Cantidad</td><td>CANTIDAD EJECUTADA</td><td>P.U.</td><td>Total</td></tr>
-            <tr><td>1</td><td class="text-start">Limpieza mecánica…</td><td>m²</td><td>200</td><td>100</td><td>26,12535</td><td>5.225,07</td></tr>
+            <tr class="table-light fw-bold"><td>Part No.</td><td>Código</td><td>Descripción</td><td>Unidad</td><td>Cantidad</td><td>P.U.</td><td>Total</td><td class="table-warning">Costo</td></tr>
+            <tr><td>1</td><td>SUM-001</td><td class="text-start">Mesa de conferencia…</td><td>UND</td><td>1,00</td><td>3.832.646,40</td><td>3.832.646,40</td><td class="table-warning">3.832,65</td></tr>
           </table>
-          Se lee hasta la fila de <b>TOTAL</b> / <b>IVA</b>. Si el Total está vacío se calcula como Cantidad × P.U.
+          Se importan <b>todas las filas</b> de la hoja (150, 160 o más) en una sola cotización.
+          Se saltan solas las filas de <b>Subtotal</b> / <b>IVA</b> / <b>Total</b> y los títulos de sección.
+          Si el Total está vacío se calcula como Cantidad × P.U. Las columnas <b>Código</b> y <b>CANTIDAD EJECUTADA</b> son opcionales.
+          <div class="alert alert-warning py-2 px-2 mt-2 mb-2">
+            <i class="bi bi-cash-coin"></i> <b>¿Deseas agregar los costos?</b> Añade a tu Excel una columna llamada
+            <b>Costo</b>: su valor se carga en <b>COSTO EMPRESA</b> de cada partida.
+            Si no la incluyes o la dejas vacía, el costo se calcula automático (70 % del Total).
+          </div>
           <br><i class="bi bi-lightbulb text-warning"></i> Un archivo descargado con <b>Exportar Excel</b> sirve como plantilla.
         </div>
       </div>
@@ -223,7 +237,7 @@
 
 <!-- Modal: exportar Excel -->
 <div class="modal fade" id="modalExportar" tabindex="-1">
-  <div class="modal-dialog">
+  <div class="modal-dialog modal-dialog-centered">
     <form class="modal-content" method="get" action="{{ url_for('presupuestos.exportar_excel') }}">
       <div class="modal-header bg-navy text-white">
         <h5 class="modal-title"><i class="bi bi-file-earmark-excel"></i> Exportar a Excel</h5>

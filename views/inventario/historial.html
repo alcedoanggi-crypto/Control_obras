@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Historial{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-clock-history"></i> HISTORIAL DE PRESUPUESTOS Y COTIZACIONES</span></div>
+
+<div class="kpi-grid mb-3">
+  <a href="{{ url_for('inventario.historial') }}" class="kpi-card kpi-navy {{ 'activo' if not estado }}" title="Ver todos">
+    <span class="kpi-icono"><i class="bi bi-folder2-open"></i></span>
+    <span><span class="kpi-num d-block">{{ resumen.presupuestos }}</span><span class="kpi-txt">Presupuestos</span></span></a>
+  <a href="{{ url_for('inventario.historial', estado='abierto') }}" class="kpi-card kpi-verde {{ 'activo' if estado == 'abierto' }}" title="Ver solo abiertos">
+    <span class="kpi-icono"><i class="bi bi-unlock-fill"></i></span>
+    <span><span class="kpi-num d-block">{{ resumen.abiertos }}</span><span class="kpi-txt">Abiertos</span></span></a>
+  <a href="{{ url_for('inventario.historial', estado='cerrado') }}" class="kpi-card kpi-gris {{ 'activo' if estado == 'cerrado' }}" title="Ver solo cerrados">
+    <span class="kpi-icono"><i class="bi bi-lock-fill"></i></span>
+    <span><span class="kpi-num d-block">{{ resumen.cerrados }}</span><span class="kpi-txt">Cerrados</span></span></a>
+  <div class="kpi-card kpi-azul">
+    <span class="kpi-icono"><i class="bi bi-files"></i></span>
+    <span><span class="kpi-num d-block">{{ resumen.cotizaciones }}</span><span class="kpi-txt">Cotizaciones</span></span></div>
+  <div class="kpi-card kpi-dorado">
+    <span class="kpi-icono"><i class="bi bi-file-earmark-check-fill"></i></span>
+    <span><span class="kpi-num d-block">{{ resumen.cot_abiertas }}</span><span class="kpi-txt">Cot. abiertas</span></span></div>
+  <div class="kpi-card kpi-rojo">
+    <span class="kpi-icono"><i class="bi bi-file-earmark-lock2-fill"></i></span>
+    <span><span class="kpi-num d-block">{{ resumen.cot_cerradas }}</span><span class="kpi-txt">Cot. cerradas</span></span></div>
+</div>
+
+<form class="d-flex gap-2 mb-3" method="get">
+  <select name="estado" class="form-select form-select-sm w-auto" onchange="this.form.submit()">
+    <option value="">Todos los estatus</option>
+    <option value="abierto" {{ 'selected' if estado == 'abierto' }}>Solo abiertos</option>
+    <option value="cerrado" {{ 'selected' if estado == 'cerrado' }}>Solo cerrados</option>
+  </select>
+</form>
+
+<div class="card card-hoja">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 small">
+      <thead class="table-light"><tr>
+        <th>Presupuesto / Cotización</th><th>Empresa · Obra</th><th class="text-end">Partidas</th>
+        <th class="text-end">Total presupuestado</th><th class="text-end">% Avance</th><th>Estatus</th>
+      </tr></thead>
+      <tbody>
+      {% for p, calc in filas %}
+        <tr class="table-light fw-bold">
+          <td><a href="{{ url_for('panel.abrir', pid=p.id, ir='presupuestos.lista') }}">{{ p.numero }}</a>
+            <span class="text-muted fw-normal">· {{ p.fecha_presupuesto|fecha }} · {{ p.cotizaciones|length }} cotización{{ 'es' if p.cotizaciones|length != 1 }}</span></td>
+          <td>{{ p.empresa.nombre }} <span class="text-muted fw-normal">· {{ p.obra or '—' }}</span></td>
+          <td></td>
+          <td class="text-end">{{ calc.consolidado.totales.total|money(p.moneda) }}</td>
+          <td class="text-end">{{ calc.consolidado.avance_real|pct }}</td>
+          <td>{% if p.cerrado %}<span class="badge text-bg-secondary"><i class="bi bi-lock-fill"></i> CERRADO</span>
+                <span class="text-muted fw-normal">{{ p.cerrado_en|fecha }}</span>
+              {% else %}<span class="badge text-bg-success"><i class="bi bi-unlock-fill"></i> ABIERTO</span>{% endif %}</td>
+        </tr>
+        {% for c in calc.cotizaciones %}
+        <tr>
+          <td class="ps-4"><i class="bi bi-arrow-return-right text-muted"></i> {{ c.titulo }}</td>
+          <td></td>
+          <td class="text-end">{{ c.filas|length }}</td>
+          <td class="text-end">{{ c.totales.total|money(p.moneda) }}</td>
+          <td class="text-end">{{ c.avance_real|pct }}</td>
+          <td>{% if p.cerrado %}<span class="badge rounded-pill text-bg-secondary">Cerrada</span>
+              {% else %}<span class="badge rounded-pill text-bg-success">Abierta</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No hay presupuestos.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,9 +1,12 @@
 """Inicio de sesión, cierre y cambio de clave propia."""
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+import time
+
+from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_user, logout_user
 
 from config.database import db
-from models import Usuario
+from models import Bitacora, Usuario
+from models.bitacora import MINUTOS_VENTANA
 
 bp = Blueprint("auth", __name__)
 
@@ -20,12 +23,18 @@ def login():
         nombre = (request.form.get("usuario") or "").strip().lower()
         clave = request.form.get("clave") or ""
         u = Usuario.query.filter_by(usuario=nombre).first()
-        if u and u.bloqueado:
+        if Bitacora.usuario_bloqueado(nombre):
+            Bitacora.registrar("Ingreso bloqueado (muchos intentos)", "", ok=False, usuario=nombre)
+            flash(f"Demasiados intentos fallidos con este usuario. Espera {MINUTOS_VENTANA} minutos.", "danger")
+        elif u and u.bloqueado:
+            Bitacora.registrar("Ingreso bloqueado (usuario)", "", ok=False, usuario=nombre)
             flash("Usuario bloqueado por intentos fallidos. Espera 5 minutos.", "danger")
         elif u and u.activo and u.check_clave(clave):
             u.registrar_ingreso()
             db.session.commit()
             login_user(u)
+            session["ultima_actividad"] = time.time()
+            Bitacora.registrar("Ingreso", "", usuario=u.usuario)
             siguiente = request.args.get("next", "")
             # Solo rutas internas (evita redirecciones abiertas)
             if siguiente.startswith("/") and not siguiente.startswith("//") and u.es_admin:
@@ -35,13 +44,18 @@ def login():
             if u and u.activo:
                 u.registrar_fallo()
                 db.session.commit()
+            Bitacora.registrar("Ingreso fallido", "usuario existente" if u else "usuario inexistente",
+                               ok=False, usuario=nombre)
             flash("Usuario o clave incorrectos.", "danger")
     return render_template("auth/login.html")
 
 
 @bp.post("/logout")
 def logout():
+    if current_user.is_authenticated:
+        Bitacora.registrar("Salida", "")
     logout_user()
+    session.clear()
     flash("Sesión cerrada.", "info")
     return redirect(url_for("auth.login"))
 

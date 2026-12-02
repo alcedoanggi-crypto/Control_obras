@@ -10,6 +10,8 @@
       <p class="text-muted">Crea el primer presupuesto de obra; arranca con la COTIZACIÓN 1.</p>
       <button class="btn btn-navy" data-bs-toggle="modal" data-bs-target="#modalNuevoPresupuesto">
         <i class="bi bi-plus-lg"></i> Nuevo presupuesto</button>
+      <button class="btn text-white ms-1" style="background:#0f766e" data-bs-toggle="modal" data-bs-target="#modalAutomatico">
+        <i class="bi bi-magic"></i> Presupuesto automático (Excel)</button>
     {% else %}
       <p class="text-muted">Primero registra la empresa (con su logo) y luego crea el presupuesto.</p>
       <a class="btn btn-navy" href="{{ url_for('empresas.nueva') }}"><i class="bi bi-plus-lg"></i> Nueva empresa / logo</a>

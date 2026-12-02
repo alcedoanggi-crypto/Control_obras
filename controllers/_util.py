@@ -44,6 +44,18 @@ def requiere_presupuesto(vista):
     return envoltura
 
 
+# --- Bitácora ----------------------------------------------------------------
+
+def no_auditar(accion: str, detalle: str = ""):
+    """La acción fue rechazada: se anota como fallo y la auditoría automática no la
+    registra como hecha."""
+    from flask import g
+    from models import Bitacora
+
+    g.sin_auditoria = True
+    Bitacora.registrar(accion, detalle, ok=False)
+
+
 # --- Lectura de formularios ------------------------------------------------
 
 def num(texto, defecto="0") -> Decimal:
@@ -122,7 +134,44 @@ def guardar_imagen(archivo, subcarpeta: str) -> str:
     nombre = f"{uuid.uuid4().hex}.{FORMATOS[formato]}"
     archivo.stream.seek(0)
     archivo.save(carpeta / nombre)
+    if subcarpeta == "logos":
+        recortar_margen(carpeta / nombre)
     return nombre
+
+
+def recortar_margen(ruta, umbral: int = 240, aire: float = 0.04) -> bool:
+    """Quita el margen blanco o transparente alrededor de un logo, para que todos
+    ocupen el recuadro por igual. Deja un pequeño «aire» (4 %). Devuelve True si recortó."""
+    try:
+        with Image.open(ruta) as img:
+            if getattr(img, "is_animated", False):
+                return False
+            formato = img.format
+            rgba = img.convert("RGBA")
+        # Píxel «con contenido»: no transparente y no casi blanco
+        alfa = rgba.getchannel("A").point(lambda a: 255 if a > 16 else 0)
+        gris = rgba.convert("L").point(lambda v: 255 if v < umbral else 0)
+        from PIL import ImageChops
+
+        caja = ImageChops.multiply(alfa, gris).getbbox()
+        if not caja:
+            return False
+        x0, y0, x1, y1 = caja
+        ancho, alto = rgba.size
+        if (x1 - x0) >= ancho * 0.97 and (y1 - y0) >= alto * 0.97:
+            return False  # ya no tiene margen que quitar
+        m = int(max(x1 - x0, y1 - y0) * aire)
+        caja = (max(x0 - m, 0), max(y0 - m, 0), min(x1 + m, ancho), min(y1 + m, alto))
+        recorte = rgba.crop(caja)
+        if formato == "JPEG":
+            recorte.convert("RGB").save(ruta, "JPEG", quality=95)
+        elif formato == "GIF":
+            recorte.save(ruta, "GIF")
+        else:
+            recorte.save(ruta, formato or "PNG")
+        return True
+    except (OSError, ValueError):
+        return False
 
 
 def borrar_archivo(subcarpeta: str, nombre: str | None):

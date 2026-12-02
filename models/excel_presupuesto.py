@@ -5,7 +5,7 @@ import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from models.calculos import IVA
+from models.calculos import FACTOR_COSTO_EMPRESA, IVA
 
 MONEDAS = ("Bs.", "$", "€")
 
@@ -40,6 +40,35 @@ def _norm(texto) -> str:
     return " ".join(str(texto or "").strip().lower().split())
 
 
+# Filas de resumen que no son partidas (se saltan al importar)
+_RESUMEN = ("total", "sub total", "subtotal", "iva", "monto total")
+
+
+def _columna(h: str) -> str | None:
+    """Reconoce el encabezado de una columna del Excel (acepta varios nombres)."""
+    if not h:
+        return None
+    if "descripci" in h:
+        return "descripcion"
+    if h.startswith(("codigo", "código", "cod.", "cód.")):
+        return "codigo"
+    if "costo" in h:
+        return None if "ejecut" in h else "costo"   # Costo / Costo empresa
+    if "ejecutad" in h and h.startswith("cant"):
+        return "cantidad_ejecutada"
+    if "avance" in h:
+        return "avance"
+    if h.startswith(("unidad", "und", "unid")) or h == "u":
+        return "unidad"
+    if h.startswith("cant"):
+        return "cantidad"
+    if "unitario" in h or h.startswith(("p.u", "p/u", "pu ", "precio")) or h == "pu":
+        return "pu"
+    if h.startswith(("total", "sub total", "subtotal", "monto", "importe")):
+        return "total"
+    return None
+
+
 def leer(archivo_bytes: BytesIO) -> dict:
     """Lee un libro Excel y devuelve encabezado y hojas con sus partidas."""
     try:
@@ -64,63 +93,65 @@ def leer(archivo_bytes: BytesIO) -> dict:
                     encabezado["cliente"] = str(vecino).strip()
 
     for ws in wb.worksheets:
-        # Busca fila de cabecera que contenga "descripcion" / "descripción" y "cantidad"
+        # Busca la fila de cabecera: la que tenga Descripción y Cantidad
         fila_hdr = None
         cols = {}
-        for r in range(1, min(ws.max_row + 1, 25)):
+        for r in range(1, min(ws.max_row, 60) + 1):
             encontradas = {}
             for c in range(1, ws.max_column + 1):
-                h = _norm(ws.cell(r, c).value)
-                if "descripci" in h:
-                    encontradas["descripcion"] = c
-                elif h == "unidad":
-                    encontradas["unidad"] = c
-                elif h == "cantidad":
-                    encontradas["cantidad"] = c
-                elif "cantidad ejecutada" in h:
-                    encontradas["cantidad_ejecutada"] = c
-                elif "total presupuestado" in h or h == "total":
-                    encontradas["total"] = c
-                elif "% avance" in h or h == "avance":
-                    encontradas["avance"] = c
+                clave = _columna(_norm(ws.cell(r, c).value))
+                if clave:
+                    encontradas.setdefault(clave, c)  # la primera columna que coincida
             if "descripcion" in encontradas and "cantidad" in encontradas:
-                fila_hdr = r
-                cols = encontradas
+                fila_hdr, cols = r, encontradas
                 break
 
         if not fila_hdr:
             continue
 
+        def valor(r, clave):
+            return ws.cell(r, cols[clave]).value if clave in cols else None
+
+        # Se leen TODAS las filas hasta el final de la hoja (sin límite de filas):
+        # se saltan Subtotal / IVA / Total, títulos de sección y encabezados repetidos.
         partidas = []
         for r in range(fila_hdr + 1, ws.max_row + 1):
-            primera = _norm(ws.cell(r, 1).value)
-            if primera in ("total", "iva", "subtotal", "total general"):
-                break
-            desc_raw = ws.cell(r, cols["descripcion"]).value
+            textos = [_norm(ws.cell(r, c).value) for c in range(1, ws.max_column + 1)]
+            if any(t.startswith(_RESUMEN) for t in textos if t):
+                continue
+            if any(_columna(t) == "descripcion" for t in textos):
+                continue
+            desc_raw = valor(r, "descripcion")
             desc = str(desc_raw).strip() if desc_raw is not None else ""
-            unidad_raw = ws.cell(r, cols["unidad"]).value if "unidad" in cols else ""
+            codigo_raw = valor(r, "codigo")
+            codigo = str(codigo_raw).strip() if codigo_raw is not None else ""
+            unidad_raw = valor(r, "unidad")
             unidad = str(unidad_raw).strip() if unidad_raw is not None else ""
-            cantidad = max(_a_decimal(ws.cell(r, cols["cantidad"]).value), Decimal("0"))
-            cant_ejec = (
-                max(_a_decimal(ws.cell(r, cols["cantidad_ejecutada"]).value), Decimal("0"))
-                if "cantidad_ejecutada" in cols
-                else Decimal("0")
-            )
-            total = (
-                max(_a_decimal(ws.cell(r, cols["total"]).value), Decimal("0"))
-                if "total" in cols
-                else Decimal("0")
-            )
-            avance_raw = (
-                _a_decimal(ws.cell(r, cols["avance"]).value)
-                if "avance" in cols
-                else Decimal("0")
-            )
+            cantidad = max(_a_decimal(valor(r, "cantidad")), Decimal("0"))
+            cant_ejec = max(_a_decimal(valor(r, "cantidad_ejecutada")), Decimal("0"))
+            pu = max(_a_decimal(valor(r, "pu")), Decimal("0"))
+            total = max(_a_decimal(valor(r, "total")), Decimal("0"))
+            if total == 0 and pu and cantidad:
+                total = cantidad * pu  # Total = Cantidad × P.U.
+            avance_raw = _a_decimal(valor(r, "avance"))
             # Si viene en porcentaje entero (ej. 50 en vez de 0.50) lo normaliza a fracción
             avance = avance_raw / Decimal("100") if avance_raw > Decimal("1") else avance_raw
+            # Columna "Costo" (opcional) -> COSTO EMPRESA; vacía = automático (70 % del Total)
+            costo_raw = valor(r, "costo")
+            costo = None
+            if costo_raw not in (None, ""):
+                costo = max(_a_decimal(costo_raw), Decimal("0"))
+                # Un Excel exportado por el sistema trae el 70 % automático: se deja automático
+                if abs(costo - total * Decimal(str(FACTOR_COSTO_EMPRESA))) < Decimal("0.01"):
+                    costo = None
 
-            if not desc and not unidad and cantidad == 0 and cant_ejec == 0 and total == 0:
+            # Filas sin unidad, cantidad ni montos (vacías o títulos de sección): se saltan
+            if not unidad and cantidad == 0 and cant_ejec == 0 and total == 0 and costo is None:
                 continue
+            if codigo and desc:
+                desc = f"{codigo}\n{desc}"
+            else:
+                desc = desc or codigo
 
             partidas.append({
                 "descripcion": desc,
@@ -129,6 +160,7 @@ def leer(archivo_bytes: BytesIO) -> dict:
                 "cantidad_ejecutada": cant_ejec,
                 "total": total,
                 "avance": avance,
+                "costo": costo,
             })
 
         if partidas:
@@ -140,7 +172,7 @@ def leer(archivo_bytes: BytesIO) -> dict:
     return {"encabezado": encabezado, "hojas": hojas_resultado}
 
 
-def exportar(presupuesto, cotizaciones, moneda: str = "$") -> BytesIO:
+def exportar(presupuesto, cotizaciones, moneda: str = "$", logo_path=None) -> BytesIO:
     """Genera un archivo .xlsx con columnas y fórmulas de las capturas de referencia."""
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
@@ -208,6 +240,7 @@ def exportar(presupuesto, cotizaciones, moneda: str = "$") -> BytesIO:
     for cot in cotizaciones:
         ws = wb.create_sheet(title=f"Cotizacion {cot.numero}"[:31])
         ws.views.sheetView[0].showGridLines = True
+        _poner_logo(ws, logo_path)
 
         # Bloque de metadatos de obra (filas 5 a 7)
         ws["B5"] = "Obra:"
@@ -358,3 +391,26 @@ def exportar(presupuesto, cotizaciones, moneda: str = "$") -> BytesIO:
     wb.save(salida)
     salida.seek(0)
     return salida
+
+def _poner_logo(ws, logo_path):
+    """Logo de la empresa en la esquina superior izquierda (filas 1 a 4)."""
+    if not logo_path:
+        return
+    try:
+        from PIL import Image as PILImage
+        from openpyxl.drawing.image import Image as XLImage
+
+        with PILImage.open(logo_path) as img:
+            img = img.convert("RGBA")
+            alto = 80  # px ≈ filas 1-4
+            ancho = max(1, round(img.width * alto / img.height))
+            if ancho > 320:  # logos muy anchos: se limita el ancho
+                ancho, alto = 320, max(1, round(img.height * 320 / img.width))
+            buf = BytesIO()
+            img.save(buf, format="PNG")  # Excel no admite WEBP: se pasa a PNG
+        buf.seek(0)
+        xl = XLImage(buf)
+        xl.width, xl.height = ancho, alto
+        ws.add_image(xl, "A1")
+    except Exception:
+        pass  # si el logo no se puede leer, se exporta igual sin él

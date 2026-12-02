@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Bitácora de seguridad{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-journal-check"></i> BITÁCORA DE SEGURIDAD</span></div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+  {% for clave, texto in [('', 'Todo'), ('ingresos', 'Ingresos'), ('fallos', 'Fallos y bloqueos'), ('eliminaciones', 'Eliminaciones')] %}
+  <a href="{{ url_for('seguridad.bitacora', f=clave or None) }}" class="btn btn-sm {{ 'btn-navy' if filtro == clave else 'btn-outline-secondary' }}">{{ texto }}</a>
+  {% endfor %}
+</div>
+
+<div class="card card-hoja">
+  <div class="card-header">ÚLTIMOS {{ registros|length }} REGISTROS (hora de Venezuela)</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="table-light"><tr><th>Fecha y hora</th><th>Usuario</th><th title="Detrás de Docker Desktop todos los equipos se ven con la IP interna de Docker">Origen (IP)</th><th>Acción</th><th>Detalle</th></tr></thead>
+      <tbody>
+      {% for r in registros %}
+        <tr class="{{ 'table-danger' if not r.ok else ('table-warning' if 'ELIMINAR' in r.accion or 'VACIAR' in r.accion else '') }}">
+          <td class="text-nowrap">{{ r.fecha|hora_local }}</td>
+          <td>{{ r.usuario or '—' }}</td>
+          <td>{{ r.ip }}</td>
+          <td class="fw-bold">{% if not r.ok %}<i class="bi bi-x-octagon text-danger"></i> {% endif %}{{ r.accion }}</td>
+          <td class="text-muted">{{ r.detalle }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Sin registros.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

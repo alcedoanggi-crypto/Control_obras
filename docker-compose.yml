@@ -29,6 +29,26 @@ services:
       - "${BIND_IP:-127.0.0.1}:${WEB_PORT:-8067}:8000"
     volumes:
       - uploads:/app/uploads   # logos y las 4 fotos de cada obra
+      - ./respaldos:/app/respaldos   # copias de seguridad (menú Respaldos)
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Copia de seguridad: cada VIERNES automática y a pedido desde el menú «Respaldos».
+  # Los archivos quedan en la carpeta «respaldos» del proyecto (disco de esta PC).
+  respaldo:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: America/Caracas
+      HORA_RESPALDO: "8"      # viernes desde las 8:00 a. m.
+      DIAS_CONSERVAR: "180"   # se guardan los de los últimos 6 meses
+    entrypoint: ["sh", "/respaldo.sh"]
+    volumes:
+      - ./scripts/respaldo.sh:/respaldo.sh:ro
+      - ./respaldos:/respaldos
+      - uploads:/uploads:ro
     depends_on:
       db:
         condition: service_healthy

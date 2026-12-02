@@ -39,6 +39,11 @@ def registrar_comandos(app):
             # Moneda del presupuesto (Bs., $ o €)
             db.session.execute(text(
                 "ALTER TABLE presupuestos ADD COLUMN IF NOT EXISTS moneda VARCHAR(5) NOT NULL DEFAULT '$'"))
+            # Inventario: estado abierto / cerrado del presupuesto
+            db.session.execute(text(
+                "ALTER TABLE presupuestos ADD COLUMN IF NOT EXISTS estado VARCHAR(10) NOT NULL DEFAULT 'abierto'"))
+            db.session.execute(text(
+                "ALTER TABLE presupuestos ADD COLUMN IF NOT EXISTS cerrado_en TIMESTAMP"))
             # Cantidad ejecutada (E): en bases previas se deriva de cantidad × avance
             existe = db.session.execute(text(
                 "SELECT 1 FROM information_schema.columns "

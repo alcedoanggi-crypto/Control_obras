@@ -14,20 +14,37 @@
     <button class="btn btn-sm btn-outline-light no-print" data-imprimir><i class="bi bi-printer"></i> Imprimir / PDF</button>
   </div>
 
-  <form class="rep-filtros no-print" method="get" action="{{ url_for('reporte.ver') }}">
-    <label><i class="bi bi-search"></i> EMPRESA <i class="bi bi-caret-down-fill"></i></label>
-    <select name="empresa" class="form-select form-select-sm celda-input fw-bold text-center" data-autosubmit>
-      {% for e in empresas %}<option value="{{ e.id }}" {{ 'selected' if e.id == p.empresa_id }}>{{ e.nombre }}</option>{% endfor %}
-    </select>
-    {% if presupuestos_empresa|length > 1 %}
-    <select class="form-select form-select-sm" data-navegar>
-      {% for pr in presupuestos_empresa %}
-      <option value="{{ url_for('panel.abrir', pid=pr.id, ir='reporte.ver') }}" {{ 'selected' if pr.id == p.id }}>{{ pr.numero }} · {{ pr.obra }}</option>
-      {% endfor %}
-    </select>
-    {% endif %}
-    <span class="ms-auto small"><i class="bi bi-geo-alt"></i> {{ p.ubicacion or '—' }} · <i class="bi bi-person"></i> Cliente: {{ p.cliente or '—' }} · <i class="bi bi-calendar-event"></i> Corte: {{ p.fecha_corte|fecha }}</span>
-  </form>
+  <div class="rep-filtros no-print">
+    <div class="buscador" id="buscador">
+      <i class="bi bi-search buscador-icono"></i>
+      <input type="search" id="buscadorInput" class="buscador-input" autocomplete="off" spellcheck="false"
+             placeholder="Buscar empresa, N° de presupuesto u obra…" aria-label="Buscar reporte"
+             role="combobox" aria-expanded="false" aria-controls="buscadorLista">
+      <kbd class="buscador-kbd d-none d-md-inline">/</kbd>
+      <ul class="buscador-lista" id="buscadorLista" role="listbox" hidden></ul>
+    </div>
+    <div class="buscador-actual">
+      <span class="chip-rep"><i class="bi bi-building"></i> {{ p.empresa.nombre }}</span>
+      {% if presupuestos_empresa|length > 1 %}
+      <div class="dropdown">
+        <button class="chip-rep chip-btn dropdown-toggle" data-bs-toggle="dropdown" type="button">
+          <i class="bi bi-file-earmark-text"></i> {{ p.numero }}</button>
+        <ul class="dropdown-menu shadow small">
+          <li><h6 class="dropdown-header">Presupuestos de {{ p.empresa.nombre }}</h6></li>
+          {% for pr in presupuestos_empresa %}
+          <li><a class="dropdown-item {{ 'active' if pr.id == p.id }}" href="{{ url_for('panel.abrir', pid=pr.id, ir='reporte.ver') }}">
+            <b>{{ pr.numero }}</b> · {{ (pr.obra or '—')[:60] }}{% if pr.cerrado %} <span class="badge text-bg-secondary">Cerrado</span>{% endif %}</a></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% else %}
+      <span class="chip-rep"><i class="bi bi-file-earmark-text"></i> {{ p.numero }}</span>
+      {% endif %}
+      {% if p.cerrado %}<span class="chip-rep chip-cerrado"><i class="bi bi-lock-fill"></i> Cerrado</span>{% endif %}
+    </div>
+    <span class="ms-auto small rep-meta"><i class="bi bi-geo-alt"></i> {{ p.ubicacion or '—' }} · <i class="bi bi-person"></i> Cliente: {{ p.cliente or '—' }} · <i class="bi bi-calendar-event"></i> Corte: {{ p.fecha_corte|fecha }}</span>
+  </div>
+  {{ json_data('datos-buscador', buscables) }}
 
   <div class="row g-3 mt-1">
     <div class="col-lg-4">

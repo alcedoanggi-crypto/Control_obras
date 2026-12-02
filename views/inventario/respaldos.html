@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Respaldos{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-shield-check"></i> RESPALDOS · LOG DE COPIAS DE SEGURIDAD</span></div>
+
+<div class="alert alert-info small">
+  <i class="bi bi-calendar-check"></i> Se genera un respaldo <b>automático todos los viernes</b> (a partir de las 8:00 a. m.;
+  si la PC estaba apagada, se hace en cuanto se encienda ese viernes). Incluye la base de datos completa
+  (presupuestos, cotizaciones, usuarios) y los logos y fotos. Se guardan en la carpeta <code>respaldos</code> del
+  sistema en esta PC (los de los últimos 6 meses).
+  <br><i class="bi bi-lightbulb text-warning"></i> Descarga el del viernes y guárdalo también en un pendrive o en la nube:
+  así no se pierde la información aunque falle esta PC.
+</div>
+
+<div class="d-flex align-items-center gap-2 mb-3">
+  <form method="post" action="{{ url_for('inventario.generar_respaldo') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-navy" {{ 'disabled' if pendiente }}><i class="bi bi-database-down"></i> Generar respaldo ahora</button>
+  </form>
+  {% if pendiente %}
+  <span class="text-muted small"><span class="spinner-border spinner-border-sm"></span> Respaldo en preparación…
+    <a href="{{ url_for('inventario.respaldos') }}">recargar</a></span>
+  {% endif %}
+</div>
+
+<div class="card card-hoja mb-3">
+  <div class="card-header">RESPALDOS DISPONIBLES ({{ archivos|length }})</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light"><tr><th>Fecha</th><th>Tipo</th><th>Archivo</th><th class="text-end">Tamaño</th><th></th></tr></thead>
+      <tbody>
+      {% for a in archivos %}
+        <tr>
+          <td class="fw-bold">{{ a.fecha.strftime('%d/%m/%Y %I:%M %p') }}</td>
+          <td>{% if a.tipo == 'Manual' %}<span class="badge text-bg-info">Manual</span>{% else %}<span class="badge text-bg-success">{{ a.tipo }}</span>{% endif %}</td>
+          <td class="text-muted">{{ a.nombre }}</td>
+          <td class="text-end">{{ a.mb|num(2) }} MB</td>
+          <td class="text-end"><a class="btn btn-sm btn-success" href="{{ url_for('inventario.descargar_respaldo', nombre=a.nombre) }}">
+            <i class="bi bi-download"></i> Descargar</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">Todavía no hay respaldos. Pulsa «Generar respaldo ahora».</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card card-hoja">
+  <div class="card-header">LOG (últimos 100 registros)</div>
+  <pre class="small mb-0 p-3" style="max-height:320px;overflow:auto;white-space:pre-wrap">{% for linea in registro %}{{ linea }}
+{% else %}Sin registros todavía.{% endfor %}</pre>
+</div>
+{% endblock %}

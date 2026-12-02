@@ -33,9 +33,23 @@ def ver():
     rep = construir_reporte(p, cot)
     empresas = Empresa.query.join(Presupuesto).distinct().order_by(Empresa.nombre).all()
     presupuestos_empresa = p.empresa.presupuestos
+    # Buscador: todos los presupuestos (empresa, N°, obra) para filtrar mientras se escribe
+    buscables = [
+        {
+            "id": pr.id,
+            "numero": pr.numero,
+            "empresa": pr.empresa.nombre,
+            "obra": pr.obra or "",
+            "fecha": pr.fecha_presupuesto.strftime("%d/%m/%Y") if pr.fecha_presupuesto else "",
+            "cerrado": pr.cerrado,
+            "logo": url_for("empresas.archivo", carpeta="logos", nombre=pr.empresa.logo) if pr.empresa.logo else "",
+            "url": url_for("panel.abrir", pid=pr.id, ir="reporte.ver"),
+        }
+        for pr in Presupuesto.query.order_by(Presupuesto.fecha_presupuesto.desc(), Presupuesto.id.desc()).all()
+    ]
     return render_template(
         "reporte.html", p=p, rep=rep, curva=datos_curva(p),
-        empresas=empresas, presupuestos_empresa=presupuestos_empresa,
+        empresas=empresas, presupuestos_empresa=presupuestos_empresa, buscables=buscables,
     )
 
 

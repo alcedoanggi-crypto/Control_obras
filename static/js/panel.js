@@ -12,13 +12,16 @@
         window.location.href = opt.dataset.url;
         return;
       }
-      if (confirm(`«${opt.textContent.trim()}» todavía no tiene presupuesto.\n¿Crear uno nuevo para esta empresa?`)) {
-        const f = document.getElementById("formNuevoParaEmpresa");
-        f.empresa_id.value = opt.value;
-        f.submit();
-      } else {
-        selEmpresa.value = original;
-      }
+      CO.confirmar(`«${opt.textContent.trim()}» todavía no tiene presupuesto. ¿Crear uno nuevo para esta empresa?`,
+                   { titulo: "Nuevo presupuesto", boton: "Sí, crear" }).then((ok) => {
+        if (ok) {
+          const f = document.getElementById("formNuevoParaEmpresa");
+          f.empresa_id.value = opt.value;
+          f.submit();
+        } else {
+          selEmpresa.value = original;
+        }
+      });
     });
   }
 
@@ -71,7 +74,7 @@
   const C = CO.colores;
 
   // Dona: Ejecutado vs Pendiente (todas las cotizaciones)
-  CO.torta(document.getElementById("chartDona"), d.dona.labels, d.dona.data, [C.gold, C.navy], "doughnut");
+  CO.torta(document.getElementById("chartDona"), d.dona.labels, d.dona.data, [C.azul, C.ambar], "ejecutado");
 
   // Barras agrupadas: Presupuestado vs Avance ($) vs Gastado por cotización
   new Chart(document.getElementById("chartBarras"), {

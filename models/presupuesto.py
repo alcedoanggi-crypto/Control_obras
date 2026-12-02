@@ -34,8 +34,11 @@ class Presupuesto(db.Model):
     cotizacion_reporte = db.Column(db.Integer, default=1)  # «Cotización a mostrar»
     observaciones = db.Column(db.Text, default="")
     creado = db.Column(db.DateTime, default=datetime.utcnow)
+    # Inventario: un presupuesto CERRADO queda en solo lectura (él y todas sus cotizaciones)
+    estado = db.Column(db.String(10), nullable=False, default="abierto", server_default="abierto")
+    cerrado_en = db.Column(db.DateTime)
 
-    empresa = db.relationship("Empresa", back_populates="presupuestos")
+    empresa =db.relationship("Empresa", back_populates="presupuestos")
     cotizaciones = db.relationship(
         "Cotizacion", back_populates="presupuesto", order_by="Cotizacion.numero",
         cascade="all, delete-orphan",
@@ -48,6 +51,10 @@ class Presupuesto(db.Model):
         "FotoObra", back_populates="presupuesto", order_by="FotoObra.posicion",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def cerrado(self) -> bool:
+        return self.estado == "cerrado"
 
     @property
     def semanas(self) -> int:
@@ -92,8 +99,8 @@ class Presupuesto(db.Model):
             errores.append("Moneda no válida (Bs., $ o €).")
         if self.duracion_dias is None or not (1 <= self.duracion_dias <= 3650):
             errores.append("La duración debe estar entre 1 y 3650 días.")
-        if not (1 <= (self.filas_por_cotizacion or 0) <= 100):
-            errores.append("Las filas por cotización deben estar entre 1 y 100.")
+        if not (0 <= (self.filas_por_cotizacion or 0) <= 500):
+            errores.append("Las filas por cotización deben estar entre 0 y 500.")
         if self.fecha_inicio and self.fecha_corte and self.fecha_corte < self.fecha_inicio:
             errores.append("La fecha de corte no puede ser anterior a la fecha de inicio.")
         return errores

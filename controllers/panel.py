@@ -91,7 +91,7 @@ def nuevo():
         obra=(request.form.get("obra") or "").strip()[:200],
         fecha_presupuesto=hoy(), fecha_inicio=hoy(), fecha_corte=hoy(),
         duracion_dias=entero(request.form.get("duracion_dias"), 30, 1, 3650),
-        filas_por_cotizacion=6, semanas_curva=12,
+        filas_por_cotizacion=0, semanas_curva=12,
     )
     errores = p.validar()
     if errores:
@@ -172,12 +172,66 @@ def buscar():
     )
 
 
+@bp.post("/presupuesto/automatico")
+def nuevo_automatico():
+    """PRESUPUESTO AUTOMÁTICO: con la empresa y un Excel crea en un solo paso el presupuesto
+    (N° automático), toma Obra / Ubicación / Cliente del archivo y carga cada hoja con
+    partidas como una cotización (todas las filas)."""
+    import io
+
+    from models.excel_presupuesto import ErrorImportacion, leer
+
+    from .presupuestos import _cargar_partidas
+
+    empresa = db.session.get(Empresa, entero(request.form.get("empresa_id")))
+    if empresa is None:
+        flash("Elige la empresa del presupuesto.", "warning")
+        return redirect(request.referrer or url_for("panel.inicio"))
+    f = request.files.get("archivo")
+    if not f or not f.filename or not f.filename.lower().endswith((".xlsx", ".xlsm")):
+        flash("Selecciona el archivo de Excel (.xlsx) del presupuesto.", "warning")
+        return redirect(request.referrer or url_for("panel.inicio"))
+    try:
+        datos = leer(io.BytesIO(f.read()))
+    except ErrorImportacion as e:
+        flash(str(e), "danger")
+        return redirect(request.referrer or url_for("panel.inicio"))
+
+    enc = datos["encabezado"]
+    p = Presupuesto(
+        numero=Presupuesto.siguiente_numero(), empresa_id=empresa.id,
+        obra=(enc.get("obra") or "")[:200], ubicacion=(enc.get("ubicacion") or "")[:250],
+        cliente=(enc.get("cliente") or "")[:150],
+        fecha_presupuesto=hoy(), fecha_inicio=hoy(), fecha_corte=hoy(),
+        duracion_dias=entero(request.form.get("duracion_dias"), 30, 1, 3650),
+        filas_por_cotizacion=0, semanas_curva=12,
+    )
+    errores = p.validar()
+    if errores:
+        for e in errores:
+            flash(e, "danger")
+        return redirect(request.referrer or url_for("panel.inicio"))
+    db.session.add(p)
+    total_partidas = 0
+    for hoja in datos["hojas"]:
+        cot = p.nueva_cotizacion(filas=0)
+        _cargar_partidas(cot, hoja["partidas"])
+        total_partidas += len(hoja["partidas"])
+    db.session.commit()
+    activar(p)
+    n = len(datos["hojas"])
+    flash(f"Presupuesto {p.numero} de {empresa.nombre} creado automáticamente: "
+          f"{n} {'cotización' if n == 1 else 'cotizaciones'} con {total_partidas} partidas en total.", "success")
+    return redirect(url_for("presupuestos.lista"))
+
+
 @bp.post("/cotizacion/nueva")
 @requiere_presupuesto
 def nueva_cotizacion(p):
     cot = p.nueva_cotizacion()
     db.session.commit()
-    flash(f"{cot.titulo} creada con {p.filas_por_cotizacion} filas.", "success")
+    filas = f"{p.filas_por_cotizacion} filas" if p.filas_por_cotizacion else "sin filas (importa un Excel o agrega filas)"
+    flash(f"{cot.titulo} creada {'con ' if p.filas_por_cotizacion else ''}{filas}.", "success")
     return redirect(url_for("presupuestos.lista", _anchor=f"cot-{cot.numero}"))
 
 

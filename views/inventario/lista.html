@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Inventario{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-box-seam"></i> INVENTARIO DE PRESUPUESTOS</span></div>
+
+<div class="kpi-grid mb-3" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+  <a href="{{ url_for('inventario.lista') }}" class="kpi-card kpi-navy {{ 'activo' if not estado }}">
+    <span class="kpi-icono"><i class="bi bi-box-seam"></i></span>
+    <span><span class="kpi-num d-block">{{ cuenta.abierto + cuenta.cerrado }}</span><span class="kpi-txt">Todos</span></span></a>
+  <a href="{{ url_for('inventario.lista', estado='abierto') }}" class="kpi-card kpi-verde {{ 'activo' if estado == 'abierto' }}">
+    <span class="kpi-icono"><i class="bi bi-unlock-fill"></i></span>
+    <span><span class="kpi-num d-block">{{ cuenta.abierto }}</span><span class="kpi-txt">Abiertos</span></span></a>
+  <a href="{{ url_for('inventario.lista', estado='cerrado') }}" class="kpi-card kpi-gris {{ 'activo' if estado == 'cerrado' }}">
+    <span class="kpi-icono"><i class="bi bi-lock-fill"></i></span>
+    <span><span class="kpi-num d-block">{{ cuenta.cerrado }}</span><span class="kpi-txt">Cerrados</span></span></a>
+</div>
+
+<div class="card card-hoja">
+  <div class="card-header">PRESUPUESTOS AGREGADOS ({{ filas|length }})</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light"><tr>
+        <th>N°</th><th>Fecha</th><th>Empresa</th><th>Obra</th><th class="text-end">Cotizaciones</th>
+        <th class="text-end">Total presupuestado</th><th class="text-end">% Avance</th><th>Estatus</th><th></th>
+      </tr></thead>
+      <tbody>
+      {% for p, calc in filas %}
+        <tr class="{{ 'table-warning' if p_activo and p.id == p_activo.id }}">
+          <td class="fw-bold">{{ p.numero }}</td><td>{{ p.fecha_presupuesto|fecha }}</td>
+          <td>{{ p.empresa.nombre }}</td><td>{{ p.obra or '—' }}</td>
+          <td class="text-end">{{ p.cotizaciones|length }}</td>
+          <td class="text-end">{{ calc.consolidado.totales.total|money(p.moneda) }}</td>
+          <td class="text-end">{{ calc.consolidado.avance_real|pct }}</td>
+          <td>
+            {% if p.cerrado %}
+              <span class="badge text-bg-secondary"><i class="bi bi-lock-fill"></i> CERRADO</span>
+              <div class="text-muted" style="font-size:.75rem">{{ p.cerrado_en|fecha }}</div>
+            {% else %}
+              <span class="badge text-bg-success"><i class="bi bi-unlock-fill"></i> ABIERTO</span>
+            {% endif %}
+          </td>
+          <td class="text-nowrap text-end">
+            <a class="btn btn-sm btn-navy" href="{{ url_for('panel.abrir', pid=p.id, ir='presupuestos.lista') }}">Abrir</a>
+            {% if p.cerrado %}
+            <form method="post" action="{{ url_for('inventario.reabrir', pid=p.id) }}" class="d-inline"
+                  data-confirm="¿Reabrir el presupuesto {{ p.numero }}? Se podrá modificar de nuevo.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-success"><i class="bi bi-unlock"></i> Reabrir</button>
+            </form>
+            {% else %}
+            <form method="post" action="{{ url_for('inventario.cerrar', pid=p.id) }}" class="d-inline"
+                  data-confirm="¿CERRAR el presupuesto {{ p.numero }} y sus {{ p.cotizaciones|length }} cotizaciones? Quedarán en solo lectura (se puede reabrir).">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger"><i class="bi bi-lock"></i> Cerrar</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="text-center text-muted py-4">No hay presupuestos.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="small text-muted mt-2"><i class="bi bi-info-circle"></i>
+  Al <b>cerrar</b> un presupuesto, él y todas sus cotizaciones quedan en <b>solo lectura</b>: se pueden ver,
+  exportar y consultar en el reporte, pero no modificar. Para cambiarlo de nuevo usa <b>Reabrir</b>.</p>
+{% endblock %}

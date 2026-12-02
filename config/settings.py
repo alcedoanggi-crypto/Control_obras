@@ -79,7 +79,14 @@ class Config:
     SESSION_COOKIE_SAMESITE = "Lax"
     # Fotos de obra de hasta ~15 MB cada una (las de teléfono pesan bastante)
     MAX_CONTENT_LENGTH = 16 * 1024 * 1024
+    # Cada fila de una cotización envía 7 campos: Flask acepta 1000 por defecto
+    # (≈140 filas). Con 20000 se pueden guardar cotizaciones de cientos de filas.
+    MAX_FORM_PARTS = 20000
+    # Copias de seguridad (las crea el servicio «respaldo» de docker-compose)
+    RESPALDOS_DIR = Path(os.environ.get("RESPALDOS_DIR", BASE_DIR / "respaldos"))
     PERMANENT_SESSION_LIFETIME = timedelta(hours=12)
+    # La sesión se cierra sola tras estos minutos sin usar el sistema
+    MINUTOS_INACTIVIDAD = int(os.environ.get("MINUTOS_INACTIVIDAD", "60"))
 
     # Primer administrador (lo crea `flask init-db` si no hay usuarios)
     ADMIN_USUARIO = os.environ.get("ADMIN_USUARIO", "admin").strip().lower()

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Vaciar información{% endblock %}
+{% block content %}
+<div class="hoja-titulo"><span><i class="bi bi-exclamation-octagon"></i> VACIAR TODA LA INFORMACIÓN (EMPEZAR DE CERO)</span></div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card card-hoja border-danger">
+      <div class="card-body">
+        <div class="alert alert-danger">
+          <b>Se borrará todo:</b> {{ conteo.empresas }} empresa(s) con sus logos y {{ conteo.presupuestos }} presupuesto(s)
+          con todas sus cotizaciones, partidas, curvas de avance, fotos y observaciones.
+          <br><b>Se conservan:</b> los usuarios con sus claves, la bitácora y los respaldos.
+        </div>
+
+        <h6 class="fw-bold">Paso 1 · Respaldo previo (obligatorio)</h6>
+        {% if respaldo %}
+          <p class="text-success small"><i class="bi bi-check-circle-fill"></i> Respaldo reciente listo: <b>{{ respaldo }}</b>.
+            <a href="{{ url_for('inventario.descargar_respaldo', nombre=respaldo) }}">Descárgalo</a> y guárdalo fuera de esta PC.</p>
+        {% else %}
+          <p class="small">No hay un respaldo de los últimos {{ minutos }} minutos. Genéralo primero en
+            <a href="{{ url_for('inventario.respaldos') }}">Respaldos</a> (tarda menos de un minuto) y vuelve aquí.</p>
+        {% endif %}
+
+        <h6 class="fw-bold mt-3">Paso 2 · Confirmar</h6>
+        <form method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-2">
+            <label class="form-label small">Escribe <b>{{ frase }}</b></label>
+            <input name="frase" class="form-control" autocomplete="off" required {{ 'disabled' if not respaldo }}>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small">Tu clave de administrador</label>
+            <input type="password" name="clave" class="form-control" autocomplete="current-password" required {{ 'disabled' if not respaldo }}>
+          </div>
+          <button class="btn btn-danger" {{ 'disabled' if not respaldo }}
+                  data-confirm="Última confirmación: ¿borrar TODA la información del sistema?">
+            <i class="bi bi-trash3-fill"></i> Vaciar toda la información</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="alert alert-light border small">
+      <i class="bi bi-info-circle"></i> Después de vaciar, los números de presupuesto empiezan de nuevo en <b>PRES-001</b>
+      y la demostración <b>no</b> se vuelve a cargar. Si te equivocas, el respaldo del Paso 1 permite recuperar todo.
+    </div>
+  </div>
+</div>
+{% endblock %}

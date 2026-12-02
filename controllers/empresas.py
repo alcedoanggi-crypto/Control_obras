@@ -5,7 +5,7 @@ from werkzeug.exceptions import NotFound
 from config.database import db
 from models import Empresa
 
-from ._util import SUBCARPETAS, borrar_archivo, guardar_imagen
+from ._util import SUBCARPETAS, borrar_archivo, guardar_imagen, no_auditar
 
 bp = Blueprint("empresas", __name__)
 
@@ -71,15 +71,28 @@ def quitar_logo(eid):
 
 @bp.post("/empresas/<int:eid>/eliminar")
 def eliminar(eid):
+    """Elimina la empresa con TODOS sus presupuestos (cotizaciones, curva y fotos).
+    No borra presupuestos cerrados (hay que reabrirlos primero)."""
     e = db.get_or_404(Empresa, eid)
-    if e.presupuestos:
-        flash("No se puede eliminar: la empresa tiene presupuestos. Elimínalos primero.", "warning")
+    cerrados = [p.numero for p in e.presupuestos if p.cerrado]
+    if cerrados:
+        flash(f"No se puede eliminar: tiene presupuestos CERRADOS ({', '.join(cerrados)}). "
+              "Reábrelos en Inventario si de verdad quieres borrarlos.", "warning")
+        no_auditar("ELIMINAR empresa (rechazado)", f"tiene presupuestos cerrados · empresa {e.nombre}")
         return redirect(url_for("empresas.lista"))
-    logo = e.logo
+    nombre, logo = e.nombre, e.logo
+    fotos = [f.archivo for p in e.presupuestos for f in p.fotos]
+    numeros = [p.numero for p in e.presupuestos]
+    for p in list(e.presupuestos):
+        db.session.delete(p)
+    db.session.flush()
     db.session.delete(e)
     db.session.commit()
     borrar_archivo("logos", logo)
-    flash("Empresa eliminada.", "info")
+    for a in fotos:
+        borrar_archivo("fotos", a)
+    extra = f" y sus presupuestos {', '.join(numeros)}" if numeros else ""
+    flash(f"Empresa «{nombre}»{extra} eliminados.", "info")
     return redirect(url_for("empresas.lista"))
 
 

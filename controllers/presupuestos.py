@@ -3,7 +3,7 @@ import io
 import re
 from decimal import Decimal
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, send_file, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, send_file, url_for
 
 from config.database import db
 from models import Cotizacion, Partida
@@ -34,7 +34,11 @@ def exportar_excel(p):
     if not cots:
         flash("No hay cotizaciones para exportar.", "warning")
         return redirect(url_for("presupuestos.lista"))
-    archivo = exportar(p, cots, moneda)
+    logo = None
+    if p.empresa and p.empresa.logo:
+        ruta = current_app.config["UPLOAD_DIR"] / "logos" / p.empresa.logo
+        logo = ruta if ruta.is_file() else None
+    archivo = exportar(p, cots, moneda, logo)
     sufijo = f"Cotizacion_{numero}" if numero else "Presupuesto"
     obra = re.sub(r"[^A-Za-z0-9]+", "_", p.obra or "")[:40].strip("_")
     nombre = "_".join(x for x in (p.numero, sufijo, obra) if x) + ".xlsx"
@@ -146,6 +150,7 @@ def _cargar_partidas(cot, partidas, previos=None):
             cantidad=cant,
             total_presupuestado=x["total"],
             avance=avance,
+            costo_empresa=x.get("costo"),  # columna "Costo" del Excel (vacía = 70 % automático)
         )
         if hasattr(pa, "cantidad_ejecutada"):
             pa.cantidad_ejecutada = cant_ejec
@@ -236,8 +241,13 @@ def guardar(p, cid):
 @requiere_presupuesto
 def agregar_filas(p):
     """AGREGAR FILAS A LAS COTIZACIONES (todas o una)."""
-    n = entero(request.form.get("filas"), p.filas_por_cotizacion or 6, 1, 100)
+    n = entero(request.form.get("filas"), 0, 0, 500)
     p.filas_por_cotizacion = n
+    if n == 0:
+        db.session.commit()
+        flash("Filas por cotización en 0: las cotizaciones nuevas se crean sin filas. "
+              "Escribe un número mayor que 0 para agregar filas.", "info")
+        return redirect(url_for("presupuestos.lista"))
     destino = request.form.get("destino", "todas")
     if destino == "todas":
         for cot in p.cotizaciones:

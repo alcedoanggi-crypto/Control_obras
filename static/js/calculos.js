@@ -209,7 +209,7 @@
       } catch (e) {
         selMoneda.value = actual;
         aplicarMoneda(actual);
-        alert("No se pudo guardar la moneda. Intenta de nuevo.");
+        CO.aviso("No se pudo guardar la moneda. Intenta de nuevo.", "Error");
       }
     });
   }
